@@ -8,8 +8,22 @@ const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const kanayaService = require('../services/kanaya.service');
+const { isGeminiConfigured } = require('../services/kanaya.gemini');
 const { BUMI_WARGA_SOP_REGISTRY } = require('../services/kanaya.sop');
 const { requireAuth } = require('../middleware/auth.middleware');
+
+// GET /api/ai/kanaya/status - Cek mode mesin AI Kanaya (Hybrid Gemini vs Deterministic)
+router.get('/status', requireAuth, (req, res) => {
+  const configured = isGeminiConfigured();
+  res.json({
+    success: true,
+    data: {
+      gemini_configured: configured,
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      mode: configured ? 'hybrid-gemini-grounded' : 'deterministic-grounded'
+    }
+  });
+});
 
 // GET /api/ai/kanaya/sop - Single Source of Truth SOP Knowledge Catalog
 router.get('/sop', (req, res) => {
@@ -73,7 +87,10 @@ router.post('/chat', async (req, res) => {
       rw: sessionUser.rw,
       kelurahan: sessionUser.kelurahan,
       kecamatan: sessionUser.kecamatan,
-      kota: sessionUser.kota
+      kota: sessionUser.kota,
+      kode_kelurahan: sessionUser.kode_kelurahan || null,
+      kode_kecamatan: sessionUser.kode_kecamatan || null,
+      active_tenant: sessionUser.active_tenant || null
     } : {
       id: null,
       username: 'tamu',
@@ -85,7 +102,10 @@ router.post('/chat', async (req, res) => {
       rw: null,
       kelurahan: null,
       kecamatan: null,
-      kota: null
+      kota: null,
+      kode_kelurahan: null,
+      kode_kecamatan: null,
+      active_tenant: null
     };
 
     const result = await kanayaService.processQuery({
@@ -119,7 +139,14 @@ router.get('/quick-prompts', (req, res) => {
   const role = sessionUser ? (sessionUser.role || 'warga').toLowerCase() : 'guest';
 
   let prompts = [];
-  if (role === 'guest') {
+  if (role === 'superadmin') {
+    prompts = [
+      'Bagaimana kesehatan server, RAM, RPM, dan SLA overdue saat ini?',
+      'Kelurahan mana saja yang sudah live atau sedang onboarding?',
+      'Tampilkan ringkasan statistik warga, surat, dan PBB global',
+      'Apakah ada antrean surat atau pengaduan yang menumpuk?'
+    ];
+  } else if (role === 'guest') {
     prompts = [
       'Bagaimana cara aktivasi akun dengan Kupon RT?',
       'Apa yang harus dilakukan jika lupa kata sandi?',
@@ -153,11 +180,11 @@ router.get('/quick-prompts', (req, res) => {
       'Kriteria berat badan dan deteksi dini risiko stunting',
       'Jadwal imunisasi dan koordinasi rujukan ke Puskesmas'
     ];
-  } else if (['admin_kelurahan', 'lurah', 'walikota'].includes(role)) {
+  } else if (['admin_kelurahan', 'admin', 'lurah', 'camat', 'walikota'].includes(role)) {
     prompts = [
-      'Bagaimana ringkasan analitik dan capaian pelayanan kelurahan?',
-      'Berapa volume pengajuan surat tersertifikasi TTE SPBE bulan ini?',
-      'Tampilkan indeks kematangan data dan kelengkapan profil warga'
+      'Bagaimana ringkasan analitik dan capaian pelayanan wilayah saya?',
+      'Berapa antrean surat dan pengaduan terbuka saat ini?',
+      'Bagaimana realisasi PBB dan jumlah keluarga Desil 1-2?'
     ];
   } else {
     prompts = [
