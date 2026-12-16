@@ -18,6 +18,10 @@
     "RT",
     "RW",
     "Kelurahan",
-    "Operator"
+    "Operator",
+    "Tenant",
+    "Provisioning",
+    "Telemetry",
+    "AdminPanel"
   ]
 }

@@ -1,0 +1,2250 @@
+{
+  "metadata": {
+    "environment": "DEMO",
+    "kelurahan": "Kelurahan Cikole",
+    "kecamatan": "Kecamatan Cikole",
+    "kota": "Kota Sukabumi",
+    "provinsi": "Jawa Barat",
+    "version": "1.0.0",
+    "generatedDate": "2026-12-14",
+    "warning": "KHUSUS DEMO / UAT / STAGING. Jangan gunakan kata sandi demo ini pada lingkungan produksi.",
+    "defaultPassword": "BumiWarga@2026",
+    "referenceWorkingCredential": "lurah.kebonjati / BumiWarga@2026"
+  },
+  "organization": {
+    "id": "org-cikole",
+    "name": "Pemerintah Kelurahan Cikole",
+    "type": "KELURAHAN",
+    "district": "Kecamatan Cikole",
+    "city": "Kota Sukabumi",
+    "province": "Jawa Barat",
+    "address": "Jl. Zaenal Zakse No. 18, Kel. Cikole, Kec. Cikole, Kota Sukabumi 43113"
+  },
+  "territories": {
+    "kelurahan": {
+      "id": "kel-cikole",
+      "code": "3272040001",
+      "name": "Kelurahan Cikole",
+      "organizationId": "org-cikole"
+    },
+    "rw": [
+      {
+        "id": "rw-cikole-001",
+        "code": "001",
+        "name": "RW 001",
+        "kelurahanId": "kel-cikole"
+      },
+      {
+        "id": "rw-cikole-002",
+        "code": "002",
+        "name": "RW 002",
+        "kelurahanId": "kel-cikole"
+      },
+      {
+        "id": "rw-cikole-003",
+        "code": "003",
+        "name": "RW 003",
+        "kelurahanId": "kel-cikole"
+      }
+    ],
+    "rt": [
+      {
+        "id": "rt-cikole-001",
+        "code": "001",
+        "name": "RT 001",
+        "rwId": "rw-cikole-001",
+        "rwCode": "001"
+      },
+      {
+        "id": "rt-cikole-002",
+        "code": "002",
+        "name": "RT 002",
+        "rwId": "rw-cikole-001",
+        "rwCode": "001"
+      },
+      {
+        "id": "rt-cikole-003",
+        "code": "003",
+        "name": "RT 003",
+        "rwId": "rw-cikole-002",
+        "rwCode": "002"
+      },
+      {
+        "id": "rt-cikole-004",
+        "code": "004",
+        "name": "RT 004",
+        "rwId": "rw-cikole-002",
+        "rwCode": "002"
+      },
+      {
+        "id": "rt-cikole-005",
+        "code": "005",
+        "name": "RT 005",
+        "rwId": "rw-cikole-003",
+        "rwCode": "003"
+      },
+      {
+        "id": "rt-cikole-006",
+        "code": "006",
+        "name": "RT 006",
+        "rwId": "rw-cikole-003",
+        "rwCode": "003"
+      }
+    ]
+  },
+  "roles": {
+    "LURAH": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.process.kelurahan",
+      "administrativeservice.dashboard.view",
+      "administrativeservice.statistics.view",
+      "letter.document.read.all",
+      "letter.document.issue",
+      "letter.document.revoke",
+      "letter.dashboard.view",
+      "letter.statistics.view",
+      "complaint.view.all",
+      "complaint.view.statistics",
+      "complaint.statistics.view",
+      "aspiration.record.read.all",
+      "aspiration.dashboard.view",
+      "aspiration.statistics.view",
+      "citizen.profile.read.all",
+      "citizen.dashboard.view",
+      "citizen.statistics.view",
+      "family.profile.read.all",
+      "family.dashboard.view",
+      "family.statistics.view",
+      "pbb.dashboard.view",
+      "pbb.statistics.view",
+      "notification.broadcast"
+    ],
+    "KELURAHAN": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.process.kelurahan",
+      "administrativeservice.request.change.status",
+      "administrativeservice.dashboard.view",
+      "administrativeservice.statistics.view",
+      "letter.document.create",
+      "letter.document.read.all",
+      "letter.document.issue",
+      "letter.document.regenerate",
+      "letter.dashboard.view",
+      "letter.statistics.view",
+      "complaint.view.all",
+      "complaint.assign",
+      "complaint.close",
+      "complaint.view.statistics",
+      "complaint.statistics.view",
+      "aspiration.record.read.all",
+      "aspiration.record.assign",
+      "aspiration.record.process",
+      "aspiration.record.implement",
+      "aspiration.dashboard.view",
+      "aspiration.statistics.view",
+      "citizen.profile.create",
+      "citizen.profile.read.all",
+      "citizen.profile.update.all",
+      "citizen.dashboard.view",
+      "citizen.statistics.view",
+      "family.profile.create",
+      "family.profile.read.all",
+      "family.profile.update.all",
+      "family.dashboard.view",
+      "family.statistics.view",
+      "notification.broadcast"
+    ],
+    "KELURAHAN_STAFF": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.process.kelurahan",
+      "administrativeservice.request.change.status",
+      "administrativeservice.dashboard.view",
+      "administrativeservice.statistics.view",
+      "letter.document.create",
+      "letter.document.read.all",
+      "letter.document.issue",
+      "letter.document.regenerate",
+      "letter.dashboard.view",
+      "letter.statistics.view",
+      "complaint.view.all",
+      "complaint.assign",
+      "complaint.close",
+      "complaint.view.statistics",
+      "complaint.statistics.view",
+      "aspiration.record.read.all",
+      "aspiration.record.assign",
+      "aspiration.record.process",
+      "aspiration.dashboard.view",
+      "citizen.profile.create",
+      "citizen.profile.read.all",
+      "citizen.profile.update.all",
+      "citizen.dashboard.view",
+      "family.profile.read.all",
+      "family.dashboard.view",
+      "notification.broadcast"
+    ],
+    "OPERATOR": [
+      "citizen.profile.create",
+      "citizen.profile.read.all",
+      "citizen.profile.update.all",
+      "citizen.dashboard.view",
+      "citizen.statistics.view",
+      "family.profile.create",
+      "family.profile.read.all",
+      "family.profile.members.manage",
+      "family.dashboard.view",
+      "family.statistics.view",
+      "administrativeservice.request.read.all",
+      "complaint.view.all",
+      "documentationcenter.catalog.view",
+      "documentationcenter.document.view"
+    ],
+    "RW_HEAD": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.verify.rw",
+      "administrativeservice.request.change.status",
+      "administrativeservice.dashboard.view",
+      "complaint.view.area",
+      "complaint.verify.rw",
+      "complaint.update.status",
+      "complaint.reject",
+      "complaint.add_comment",
+      "complaint.view.statistics",
+      "aspiration.record.read.all",
+      "aspiration.dashboard.view",
+      "citizen.profile.read.all",
+      "citizen.dashboard.view",
+      "family.profile.read.all",
+      "family.dashboard.view",
+      "notification.broadcast"
+    ],
+    "RW": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.verify.rw",
+      "complaint.view.area",
+      "complaint.verify.rw",
+      "complaint.update.status",
+      "aspiration.record.read.all",
+      "citizen.profile.read.all"
+    ],
+    "RT_HEAD": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.verify.rt",
+      "administrativeservice.request.change.status",
+      "administrativeservice.dashboard.view",
+      "complaint.view.area",
+      "complaint.verify.rt",
+      "complaint.update.status",
+      "complaint.reject",
+      "complaint.add_comment",
+      "aspiration.record.read.all",
+      "citizen.profile.read.all",
+      "citizen.dashboard.view",
+      "family.profile.read.all",
+      "family.dashboard.view"
+    ],
+    "RT": [
+      "administrativeservice.request.read.all",
+      "administrativeservice.request.verify.rt",
+      "complaint.view.area",
+      "complaint.verify.rt",
+      "complaint.update.status",
+      "citizen.profile.read.all",
+      "family.profile.read.all"
+    ],
+    "RT_STAFF": [
+      "administrativeservice.request.create",
+      "administrativeservice.request.read.all",
+      "citizen.profile.read.all",
+      "family.profile.read.all",
+      "complaint.view.area",
+      "complaint.add_comment"
+    ],
+    "HealthOfficer": [
+      "health.dashboard.view",
+      "health.profile.create",
+      "health.profile.read.all",
+      "health.profile.update.all",
+      "healthvisit.dashboard.view",
+      "health.visit.create",
+      "health.visit.read.all",
+      "health.visit.update.all",
+      "health.visit.change.status",
+      "health.visit.view.sensitive_notes",
+      "anc.dashboard.view",
+      "anc.statistics.view",
+      "anc.record.create",
+      "anc.record.read.all",
+      "anc.record.update.all",
+      "anc.record.change.risk_status",
+      "mother.dashboard.view",
+      "mother.profile.create",
+      "mother.profile.read.all",
+      "mother.profile.update.all",
+      "mother.risk.update",
+      "pregnancy.dashboard.view",
+      "pregnancy.statistics.view",
+      "pregnancy.episode.create",
+      "pregnancy.episode.read.all",
+      "pregnancy.episode.update.all",
+      "pregnancy.episode.change.risk_status",
+      "immunization.dashboard.view",
+      "immunization.statistics.view",
+      "immunization.record.create",
+      "immunization.record.read.all",
+      "immunization.record.update.all",
+      "medicalrecord.dashboard.view",
+      "medicalrecord.record.create",
+      "medicalrecord.record.read.all",
+      "medicalrecord.record.update.all",
+      "medicalrecord.record.complete",
+      "medicine.master.read",
+      "medicine.master.search"
+    ],
+    "Posyandu": [
+      "posyandu.dashboard.view",
+      "posyandu.visit.create",
+      "posyandu.visit.read.all",
+      "posyandu.visit.update.all",
+      "immunization.dashboard.view",
+      "immunization.record.create",
+      "immunization.record.read.all",
+      "mother.profile.read.all",
+      "health.profile.read.all"
+    ],
+    "ReferringProvider": [
+      "referral.dashboard.view",
+      "referral.statistics.view",
+      "referral.record.create",
+      "referral.record.read.all",
+      "referral.record.update.all",
+      "referral.record.cancel",
+      "referral.record.change.status",
+      "medicalrecord.record.read.all"
+    ],
+    "ReceivingProvider": [
+      "referral.dashboard.view",
+      "referral.statistics.view",
+      "referral.record.read.all",
+      "referral.record.accept",
+      "referral.record.reject",
+      "referral.record.complete",
+      "referral.record.schedule_followup",
+      "referral.record.view.sensitive_notes"
+    ],
+    "OFFICER": [
+      "complaint.view.assigned",
+      "complaint.update.status",
+      "complaint.resolve",
+      "complaint.add_comment",
+      "complaint.add_attachment",
+      "complaint.view.timeline",
+      "workflow.instance.read.own",
+      "workflow.instance.transition"
+    ],
+    "Verifier": [
+      "pbb.dashboard.view",
+      "pbb.view",
+      "pbb.sppt.view",
+      "pbb.tax_object.view",
+      "pbb.taxpayer.view",
+      "pbb.payment.record",
+      "pbb.arrears.view",
+      "pbb.arrears.followup"
+    ],
+    "Validator": [
+      "pbb.dashboard.view",
+      "pbb.view",
+      "pbb.sppt.view",
+      "pbb.sppt.issue",
+      "pbb.tax_object.create",
+      "pbb.tax_object.view",
+      "pbb.taxpayer.create",
+      "pbb.taxpayer.view",
+      "pbb.payment.record",
+      "pbb.statistics.view",
+      "pbb.seed"
+    ],
+    "EDUCATOR": [
+      "education.dashboard.view",
+      "education.view",
+      "education.school.create",
+      "education.student.create",
+      "education.student.update",
+      "education.attendance.create",
+      "education.dropout.create",
+      "education.literacy.enroll",
+      "education.seed"
+    ],
+    "SystemAdministrator": [
+      "system.seed",
+      "operations.alerts.view",
+      "operations.health.view",
+      "operations.logs.view",
+      "operations.metrics.view",
+      "operations.performance.view",
+      "operations.queues.view",
+      "operations.scheduler.view",
+      "monitoringcenter.metrics.collect",
+      "securitycenter.scan.run",
+      "securitycenter.audit.scan",
+      "securitycenter.permission.scan",
+      "securitycenter.threat.scan",
+      "securitycenter.key.get",
+      "securitycenter.encryption.use",
+      "deployment.backup.create",
+      "releasecenter.release.create",
+      "releasecenter.upgrade.run",
+      "releasecenter.rollback.run",
+      "schemaregistry.catalog.view",
+      "schemaregistry.schema.view"
+    ],
+    "ADMINISTRATOR": [
+      "system.seed",
+      "operations.alerts.view",
+      "operations.health.view",
+      "operations.logs.view",
+      "operations.metrics.view",
+      "citizen.profile.read.all",
+      "citizen.profile.view.sensitive_nik",
+      "letter.document.read.all",
+      "complaint.view.all",
+      "notification.broadcast"
+    ],
+    "AUDITOR": [
+      "governance.audit.view",
+      "governance.access_review.generate",
+      "governance.access_review.query",
+      "governance.compliance.run_check",
+      "governance.risk.view",
+      "securitycenter.audit.scan",
+      "securitycenter.permission.scan",
+      "operations.logs.view"
+    ],
+    "PROJECT_MANAGER": [
+      "administrativeservice.dashboard.view",
+      "administrativeservice.statistics.view",
+      "letter.dashboard.view",
+      "letter.statistics.view",
+      "complaint.view.statistics",
+      "complaint.statistics.view",
+      "citizen.dashboard.view",
+      "citizen.statistics.view",
+      "family.dashboard.view",
+      "family.statistics.view",
+      "pbb.dashboard.view",
+      "pbb.statistics.view",
+      "operations.metrics.view",
+      "documentationcenter.catalog.view",
+      "documentationcenter.document.view"
+    ],
+    "TRAINER": [
+      "documentationcenter.catalog.view",
+      "documentationcenter.document.view",
+      "citizen.profile.read.all",
+      "administrativeservice.request.read.all",
+      "complaint.view.all"
+    ],
+    "TECHNICAL_LEAD": [
+      "operations.health.view",
+      "operations.logs.view",
+      "operations.metrics.view",
+      "operations.performance.view",
+      "monitoringcenter.metrics.collect",
+      "schemaregistry.catalog.view",
+      "schemaregistry.dependency_graph.view",
+      "schemaregistry.schema.view",
+      "integrationhub.dashboard.view"
+    ],
+    "CITIZEN": [
+      "administrativeservice.request.create",
+      "administrativeservice.request.read.own",
+      "administrativeservice.request.update.own",
+      "letter.document.read.own",
+      "complaint.create",
+      "complaint.record.create",
+      "complaint.record.read.own",
+      "complaint.record.update.own",
+      "complaint.confirm_resolution",
+      "complaint.add_attachment",
+      "complaint.view.timeline",
+      "aspiration.record.create",
+      "aspiration.record.read.own",
+      "aspiration.record.update.own",
+      "aspiration.record.vote",
+      "education.scholarship.apply",
+      "workflow.instance.read.own"
+    ]
+  },
+  "stakeholders": [
+    {
+      "id": "usr-cikole-lurah-01",
+      "username": "lurah.cikole",
+      "email": "lurah@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "LURAH",
+      "roles": [
+        "LURAH",
+        "KELURAHAN"
+      ],
+      "category": "Pemerintahan Kelurahan",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000101",
+      "demoFocus": "Dashboard Eksekutif Kelurahan Cikole, statistik kependudukan/surat/PBB, tanda tangan & pencabutan surat resmi, pengumuman kelurahan"
+    },
+    {
+      "id": "usr-cikole-seklur-01",
+      "username": "seklur.cikole",
+      "email": "seklur@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "KELURAHAN_STAFF",
+      "roles": [
+        "LURAH",
+        "KELURAHAN_STAFF",
+        "KELURAHAN"
+      ],
+      "category": "Pemerintahan Kelurahan",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000102",
+      "demoFocus": "Supervisi antrian surat & aduan, tindak lanjut aspirasi warga Cikole, evaluasi UAT"
+    },
+    {
+      "id": "usr-cikole-admin-01",
+      "username": "admin.cikole",
+      "email": "admin.kelurahan@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "KELURAHAN",
+      "roles": [
+        "KELURAHAN",
+        "KELURAHAN_STAFF"
+      ],
+      "category": "Pemerintahan Kelurahan",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000103",
+      "demoFocus": "Finalisasi SKTM & Surat Pengantar, generate PDF + QR Code, assignment aduan ke petugas lapangan, broadcast notifikasi"
+    },
+    {
+      "id": "usr-cikole-op-01",
+      "username": "operator.cikole",
+      "email": "operator@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "OPERATOR",
+      "roles": [
+        "OPERATOR",
+        "KELURAHAN"
+      ],
+      "category": "Pemerintahan Kelurahan",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000104",
+      "demoFocus": "Registrasi warga & Kartu Keluarga, pembaruan mutasi/status warga, dukungan akun RT/RW"
+    },
+    {
+      "id": "usr-cikole-rw-001",
+      "username": "ketua.rw001.cikole",
+      "email": "rw001@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RW_HEAD",
+      "roles": [
+        "RW_HEAD",
+        "RW"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-001",
+        "rw": "001"
+      },
+      "phone": "081223000201",
+      "demoFocus": "Approval surat tingkat RW 001 (tahap setelah RT 001/002), verifikasi aduan & aspirasi RW 001"
+    },
+    {
+      "id": "usr-cikole-rw-002",
+      "username": "ketua.rw002.cikole",
+      "email": "rw002@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RW_HEAD",
+      "roles": [
+        "RW_HEAD",
+        "RW"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-002",
+        "rw": "002"
+      },
+      "phone": "081223000202",
+      "demoFocus": "Approval surat & verifikasi aduan warga RW 002 (RT 003/004), demo isolasi antar-RW"
+    },
+    {
+      "id": "usr-cikole-rw-003",
+      "username": "ketua.rw003.cikole",
+      "email": "rw003@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RW_HEAD",
+      "roles": [
+        "RW_HEAD",
+        "RW"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-003",
+        "rw": "003"
+      },
+      "phone": "081223000203",
+      "demoFocus": "Approval surat & verifikasi aduan warga RW 003 (RT 005/006)"
+    },
+    {
+      "id": "usr-cikole-rt-001",
+      "username": "ketua.rt001.cikole",
+      "email": "rt001@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_HEAD",
+      "roles": [
+        "RT_HEAD",
+        "RT"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-001",
+        "rtId": "rt-cikole-001",
+        "rw": "001",
+        "rt": "001"
+      },
+      "phone": "081223000301",
+      "demoFocus": "Verifikasi awal SKTM/Surat Pengantar warga RT 001, verifikasi aduan wilayah, cek KK/NIK warga"
+    },
+    {
+      "id": "usr-cikole-rt-002",
+      "username": "ketua.rt002.cikole",
+      "email": "rt002@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_HEAD",
+      "roles": [
+        "RT_HEAD",
+        "RT"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-001",
+        "rtId": "rt-cikole-002",
+        "rw": "001",
+        "rt": "002"
+      },
+      "phone": "081223000302",
+      "demoFocus": "Verifikasi surat & aduan warga RT 002 / RW 001"
+    },
+    {
+      "id": "usr-cikole-rt-003",
+      "username": "ketua.rt003.cikole",
+      "email": "rt003@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_HEAD",
+      "roles": [
+        "RT_HEAD",
+        "RT"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-002",
+        "rtId": "rt-cikole-003",
+        "rw": "002",
+        "rt": "003"
+      },
+      "phone": "081223000303",
+      "demoFocus": "Verifikasi surat & aduan warga RT 003 / RW 002"
+    },
+    {
+      "id": "usr-cikole-rt-004",
+      "username": "ketua.rt004.cikole",
+      "email": "rt004@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_HEAD",
+      "roles": [
+        "RT_HEAD",
+        "RT"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-002",
+        "rtId": "rt-cikole-004",
+        "rw": "002",
+        "rt": "004"
+      },
+      "phone": "081223000304",
+      "demoFocus": "Verifikasi surat & aduan warga RT 004 / RW 002"
+    },
+    {
+      "id": "usr-cikole-rt-005",
+      "username": "ketua.rt005.cikole",
+      "email": "rt005@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_HEAD",
+      "roles": [
+        "RT_HEAD",
+        "RT"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-003",
+        "rtId": "rt-cikole-005",
+        "rw": "003",
+        "rt": "005"
+      },
+      "phone": "081223000305",
+      "demoFocus": "Verifikasi surat & aduan warga RT 005 / RW 003"
+    },
+    {
+      "id": "usr-cikole-rt-006",
+      "username": "ketua.rt006.cikole",
+      "email": "rt006@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_HEAD",
+      "roles": [
+        "RT_HEAD",
+        "RT"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-003",
+        "rtId": "rt-cikole-006",
+        "rw": "003",
+        "rt": "006"
+      },
+      "phone": "081223000306",
+      "demoFocus": "Verifikasi surat & aduan warga RT 006 / RW 003"
+    },
+    {
+      "id": "usr-cikole-rtstaff-001",
+      "username": "staf.rt001.cikole",
+      "email": "staf.rt001@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "RT_STAFF",
+      "roles": [
+        "RT_STAFF"
+      ],
+      "category": "Pengurus Wilayah (RW/RT)",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-001",
+        "rtId": "rt-cikole-001",
+        "rw": "001",
+        "rt": "001"
+      },
+      "phone": "081223000307",
+      "demoFocus": "Pengajuan surat warga dibantu petugas (assisted submission) di tingkat RT 001"
+    },
+    {
+      "id": "usr-cikole-health-01",
+      "username": "bidan.cikole",
+      "email": "bidan@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "HealthOfficer",
+      "roles": [
+        "HealthOfficer"
+      ],
+      "category": "Kesehatan & Posyandu",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "facility": "Pustu Cikole"
+      },
+      "phone": "081223000401",
+      "demoFocus": "Dashboard Kesehatan, ANC ibu hamil risiko tinggi, kunjungan medis, imunisasi, rekam medis"
+    },
+    {
+      "id": "usr-cikole-posyandu-01",
+      "username": "posyandu.melati.cikole",
+      "email": "posyandu.melati@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "Posyandu",
+      "roles": [
+        "Posyandu"
+      ],
+      "category": "Kesehatan & Posyandu",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-001",
+        "rw": "001",
+        "facility": "Posyandu Melati RW 001"
+      },
+      "phone": "081223000402",
+      "demoFocus": "Dashboard Posyandu, penimbangan balita, status gizi, pemberian vitamin A, jadwal imunisasi"
+    },
+    {
+      "id": "usr-cikole-posyandu-02",
+      "username": "posyandu.mawar.cikole",
+      "email": "posyandu.mawar@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "Posyandu",
+      "roles": [
+        "Posyandu"
+      ],
+      "category": "Kesehatan & Posyandu",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "rwId": "rw-cikole-002",
+        "rw": "002",
+        "facility": "Posyandu Mawar RW 002"
+      },
+      "phone": "081223000403",
+      "demoFocus": "Kunjungan Posyandu wilayah RW 002 & pemantauan balita risiko gizi"
+    },
+    {
+      "id": "usr-cikole-ref-from-01",
+      "username": "puskesmas.cikole",
+      "email": "puskesmas@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "ReferringProvider",
+      "roles": [
+        "ReferringProvider"
+      ],
+      "category": "Kesehatan & Posyandu",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "facility": "UPTD Puskesmas Cikole"
+      },
+      "phone": "081223000404",
+      "demoFocus": "Dashboard Rujukan, pembuatan rujukan medis dari Puskesmas Cikole ke RSUD"
+    },
+    {
+      "id": "usr-cikole-ref-to-01",
+      "username": "rsud.bunut.cikole",
+      "email": "rsud.rujukan@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "ReceivingProvider",
+      "roles": [
+        "ReceivingProvider"
+      ],
+      "category": "Kesehatan & Posyandu",
+      "scope": {
+        "facility": "RSUD R. Syamsudin, SH Kota Sukabumi"
+      },
+      "phone": "081223000405",
+      "demoFocus": "Penerimaan/penolakan rujukan pasien Cikole, catatan klinis sensitif, jadwal follow-up"
+    },
+    {
+      "id": "usr-cikole-officer-01",
+      "username": "officer.cikole",
+      "email": "officer.infra@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "OFFICER",
+      "roles": [
+        "OFFICER"
+      ],
+      "category": "Layanan Publik, PBB & Pendidikan",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "department": "Sarana & Prasarana"
+      },
+      "phone": "081223000501",
+      "demoFocus": "Penanganan aduan warga yang ditugaskan (PJU mati, drainase tersumbat, sampah) sampai RESOLVED"
+    },
+    {
+      "id": "usr-cikole-pbb-verifier-01",
+      "username": "pbb.verifier.cikole",
+      "email": "pbb.verifier@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "Verifier",
+      "roles": [
+        "Verifier"
+      ],
+      "category": "Layanan Publik, PBB & Pendidikan",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000502",
+      "demoFocus": "Verifikasi pembayaran PBB warga, pencatatan lunas, tindak lanjut SPPT menunggak"
+    },
+    {
+      "id": "usr-cikole-pbb-validator-01",
+      "username": "pbb.validator.cikole",
+      "email": "pbb.validator@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "Validator",
+      "roles": [
+        "Validator"
+      ],
+      "category": "Layanan Publik, PBB & Pendidikan",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000503",
+      "demoFocus": "Dashboard PBB, pendaftaran objek pajak, penerbitan SPPT tahunan, statistik realisasi PBB"
+    },
+    {
+      "id": "usr-cikole-edu-01",
+      "username": "sdn1.cikole",
+      "email": "sdn1@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "EDUCATOR",
+      "roles": [
+        "EDUCATOR"
+      ],
+      "category": "Layanan Publik, PBB & Pendidikan",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "school": "SDN Cikole 1"
+      },
+      "phone": "081223000504",
+      "demoFocus": "Dashboard Pendidikan, data siswa SD/SMP/SMA, beasiswa aktif, absensi, & program literasi"
+    },
+    {
+      "id": "usr-cikole-sysadmin-01",
+      "username": "superadmin.cikole",
+      "email": "superadmin@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "SystemAdministrator",
+      "roles": [
+        "SystemAdministrator",
+        "ADMINISTRATOR"
+      ],
+      "category": "Administrator & Tim Implementasi",
+      "scope": {
+        "kelurahanId": "kel-cikole",
+        "global": true
+      },
+      "phone": "081223000601",
+      "demoFocus": "MonitoringCenter, SecurityCenter scan, backup & restore, seeding, manajemen rilis"
+    },
+    {
+      "id": "usr-cikole-auditor-01",
+      "username": "auditor.cikole",
+      "email": "auditor@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "AUDITOR",
+      "roles": [
+        "AUDITOR"
+      ],
+      "category": "Administrator & Tim Implementasi",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000602",
+      "demoFocus": "Audit log aktivitas, access review akun stakeholder, pemeriksaan kepatuhan privasi"
+    },
+    {
+      "id": "usr-cikole-pm-01",
+      "username": "pm.cikole",
+      "email": "pm@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "PROJECT_MANAGER",
+      "roles": [
+        "PROJECT_MANAGER"
+      ],
+      "category": "Administrator & Tim Implementasi",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000603",
+      "demoFocus": "Dashboard eksekutif lintas modul, KPI layanan publik, fasilitasi demo & UAT"
+    },
+    {
+      "id": "usr-cikole-trainer-01",
+      "username": "trainer.cikole",
+      "email": "trainer@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "TRAINER",
+      "roles": [
+        "TRAINER"
+      ],
+      "category": "Administrator & Tim Implementasi",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000604",
+      "demoFocus": "Materi pelatihan RT/RW/Warga, simulasi skenario layanan"
+    },
+    {
+      "id": "usr-cikole-techlead-01",
+      "username": "techlead.cikole",
+      "email": "techlead@cikole.sukabumi.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "TECHNICAL_LEAD",
+      "roles": [
+        "TECHNICAL_LEAD"
+      ],
+      "category": "Administrator & Tim Implementasi",
+      "scope": {
+        "kelurahanId": "kel-cikole"
+      },
+      "phone": "081223000605",
+      "demoFocus": "Health check sistem, IntegrationHub, SchemaRegistry, monitoring performa"
+    }
+  ],
+  "families": [
+    {
+      "id": "fam-cikole-001",
+      "KKNumber": "3272040101160001",
+      "headOfFamilyCitizenId": "cit-cikole-01",
+      "address": "Jl. Zaenal Zakse No. 12",
+      "rt": "001",
+      "rw": "001",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 4,
+      "createdAt": "2026-03-10T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-002",
+      "KKNumber": "3272040101160002",
+      "headOfFamilyCitizenId": "cit-cikole-05",
+      "address": "Jl. R.E. Martadinata No. 25",
+      "rt": "002",
+      "rw": "001",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 3,
+      "createdAt": "2026-04-14T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-003",
+      "KKNumber": "3272040101160003",
+      "headOfFamilyCitizenId": "cit-cikole-08",
+      "address": "Jl. Siliwangi No. 41",
+      "rt": "003",
+      "rw": "002",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 3,
+      "createdAt": "2026-05-20T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-004",
+      "KKNumber": "3272040101160004",
+      "headOfFamilyCitizenId": "cit-cikole-11",
+      "address": "Jl. Suryakencana No. 88",
+      "rt": "004",
+      "rw": "002",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 2,
+      "createdAt": "2026-06-18T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-005",
+      "KKNumber": "3272040101160005",
+      "headOfFamilyCitizenId": "cit-cikole-13",
+      "address": "Jl. Perintis Kemerdekaan No. 15",
+      "rt": "005",
+      "rw": "003",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 2,
+      "createdAt": "2026-08-05T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-006",
+      "KKNumber": "3272040101160006",
+      "headOfFamilyCitizenId": "cit-cikole-15",
+      "address": "Jl. Bhayangkara No. 7",
+      "rt": "006",
+      "rw": "003",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 2,
+      "createdAt": "2026-09-12T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-007",
+      "KKNumber": "3272040101160007",
+      "headOfFamilyCitizenId": "cit-cikole-17",
+      "address": "Jl. Cikole Dalam No. 3",
+      "rt": "001",
+      "rw": "001",
+      "village": "Cikole",
+      "status": "INACTIVE",
+      "memberCount": 1,
+      "createdAt": "2026-02-02T08:00:00.000Z"
+    },
+    {
+      "id": "fam-cikole-008",
+      "KKNumber": "3272040101160008",
+      "headOfFamilyCitizenId": "cit-cikole-18",
+      "address": "Jl. Veteran No. 19",
+      "rt": "005",
+      "rw": "003",
+      "village": "Cikole",
+      "status": "ACTIVE",
+      "memberCount": 1,
+      "createdAt": "2026-10-15T08:00:00.000Z"
+    }
+  ],
+  "citizens": [
+    {
+      "id": "cit-cikole-01",
+      "citizenId": "cit-cikole-01",
+      "hasLoginAccount": true,
+      "username": "budi.cikole",
+      "email": "budi.santoso@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272041505880001",
+      "kkNumber": "3272040101160001",
+      "fullName": "Budi Santoso",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1988-05-15",
+      "religion": "ISLAM",
+      "education": "SMA",
+      "occupation": "WIRASWASTA",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000101",
+      "address": "Jl. Zaenal Zakse No. 12",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "001",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-001",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-03-10T08:05:00.000Z",
+      "demoFocus": "Persona utama demo SKTM, pengajuan aduan jalan rusak, voting aspirasi, unduh PDF & QR"
+    },
+    {
+      "id": "cit-cikole-02",
+      "citizenId": "cit-cikole-02",
+      "hasLoginAccount": true,
+      "username": "siti.cikole",
+      "email": "siti.aminah@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272045208920002",
+      "kkNumber": "3272040101160001",
+      "fullName": "Siti Aminah",
+      "gender": "FEMALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1992-08-12",
+      "religion": "ISLAM",
+      "education": "DIPLOMA",
+      "occupation": "IRT",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000102",
+      "address": "Jl. Zaenal Zakse No. 12",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "001",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-001",
+      "familyRelation": "ISTRI",
+      "createdAt": "2026-03-10T08:06:00.000Z",
+      "demoFocus": "Demo Kesehatan Ibu Hamil (ANC Risiko Tinggi), Posyandu Melati, dan Surat Pengantar"
+    },
+    {
+      "id": "cit-cikole-03",
+      "citizenId": "cit-cikole-03",
+      "hasLoginAccount": false,
+      "nik": "3272041009140003",
+      "kkNumber": "3272040101160001",
+      "fullName": "Raka Pratama",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "2014-09-10",
+      "religion": "ISLAM",
+      "education": "SD",
+      "occupation": "PELAJAR",
+      "maritalStatus": "BELUM_KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000101",
+      "address": "Jl. Zaenal Zakse No. 12",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "001",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-001",
+      "familyRelation": "ANAK",
+      "createdAt": "2026-03-10T08:07:00.000Z",
+      "demoFocus": "Siswa SDN Cikole 1 (usia 6-17), penerima beasiswa SKTM & absensi sekolah"
+    },
+    {
+      "id": "cit-cikole-04",
+      "citizenId": "cit-cikole-04",
+      "hasLoginAccount": false,
+      "nik": "3272045502230004",
+      "kkNumber": "3272040101160001",
+      "fullName": "Nayla Putri",
+      "gender": "FEMALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "2023-02-15",
+      "religion": "ISLAM",
+      "education": "TIDAK_SEKOLAH",
+      "occupation": "TIDAK_BEKERJA",
+      "maritalStatus": "BELUM_KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000102",
+      "address": "Jl. Zaenal Zakse No. 12",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "001",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-001",
+      "familyRelation": "ANAK",
+      "createdAt": "2026-03-10T08:08:00.000Z",
+      "demoFocus": "Balita Posyandu Melati RW 001 (usia 0-5), status gizi GOOD, imunisasi lengkap"
+    },
+    {
+      "id": "cit-cikole-05",
+      "citizenId": "cit-cikole-05",
+      "hasLoginAccount": true,
+      "username": "andi.cikole",
+      "email": "andi.wijaya@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272042207900005",
+      "kkNumber": "3272040101160002",
+      "fullName": "Andi Wijaya",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1990-07-22",
+      "religion": "KRISTEN",
+      "education": "SARJANA",
+      "occupation": "SWASTA",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000105",
+      "address": "Jl. R.E. Martadinata No. 25",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "002",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-002",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-04-14T08:10:00.000Z",
+      "demoFocus": "Demo Surat Pengantar sekolah anak & aduan lampu PJU RT 002 / RW 001"
+    },
+    {
+      "id": "cit-cikole-06",
+      "citizenId": "cit-cikole-06",
+      "hasLoginAccount": true,
+      "username": "rina.cikole",
+      "email": "rina.marlina@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272046411950006",
+      "kkNumber": "3272040101160002",
+      "fullName": "Rina Marlina",
+      "gender": "FEMALE",
+      "birthPlace": "Cianjur",
+      "birthDate": "1995-11-24",
+      "religion": "ISLAM",
+      "education": "SARJANA",
+      "occupation": "PNS",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000106",
+      "address": "Jl. R.E. Martadinata No. 25",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "002",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-002",
+      "familyRelation": "ISTRI",
+      "createdAt": "2026-04-14T08:12:00.000Z",
+      "demoFocus": "Demo tracking surat PENDING_RW_APPROVAL, pemeriksaan ANC rutin, dan pengajuan aspirasi"
+    },
+    {
+      "id": "cit-cikole-07",
+      "citizenId": "cit-cikole-07",
+      "hasLoginAccount": false,
+      "nik": "3272040406240007",
+      "kkNumber": "3272040101160002",
+      "fullName": "Kenzio Wijaya",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "2024-06-04",
+      "religion": "KRISTEN",
+      "education": "TIDAK_SEKOLAH",
+      "occupation": "TIDAK_BEKERJA",
+      "maritalStatus": "BELUM_KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000105",
+      "address": "Jl. R.E. Martadinata No. 25",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "002",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-002",
+      "familyRelation": "ANAK",
+      "createdAt": "2026-04-14T08:15:00.000Z",
+      "demoFocus": "Balita Posyandu status UNDERWEIGHT & NEEDS_MONITORING (memicu alert tindak lanjut Posyandu)"
+    },
+    {
+      "id": "cit-cikole-08",
+      "citizenId": "cit-cikole-08",
+      "hasLoginAccount": true,
+      "username": "hendra.cikole",
+      "email": "hendra.gunawan@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272041003830008",
+      "kkNumber": "3272040101160003",
+      "fullName": "Hendra Gunawan",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1983-03-10",
+      "religion": "ISLAM",
+      "education": "MAGISTER",
+      "occupation": "TNI_POLRI",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000108",
+      "address": "Jl. Siliwangi No. 41",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "002",
+      "rt": "003",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-003",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-05-20T08:10:00.000Z",
+      "demoFocus": "Warga RW 002 (RT 003), pembayaran PBB kategori KOMERSIAL/PERUMAHAN & pengaduan drainase"
+    },
+    {
+      "id": "cit-cikole-09",
+      "citizenId": "cit-cikole-09",
+      "hasLoginAccount": true,
+      "username": "dewi.cikole",
+      "email": "dewi.lestari@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272044804870009",
+      "kkNumber": "3272040101160003",
+      "fullName": "Dewi Lestari",
+      "gender": "FEMALE",
+      "birthPlace": "Bandung",
+      "birthDate": "1987-04-08",
+      "religion": "KATOLIK",
+      "education": "SARJANA",
+      "occupation": "WIRASWASTA",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000109",
+      "address": "Jl. Siliwangi No. 41",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "002",
+      "rt": "003",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-003",
+      "familyRelation": "ISTRI",
+      "createdAt": "2026-05-20T08:12:00.000Z",
+      "demoFocus": "Demo isolasi data RW 002, rujukan medis Puskesmas ke RSUD, dan aspirasi UMKM"
+    },
+    {
+      "id": "cit-cikole-10",
+      "citizenId": "cit-cikole-10",
+      "hasLoginAccount": false,
+      "nik": "3272046101100010",
+      "kkNumber": "3272040101160003",
+      "fullName": "Tiara Gunawan",
+      "gender": "FEMALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "2010-01-21",
+      "religion": "ISLAM",
+      "education": "SMP",
+      "occupation": "PELAJAR",
+      "maritalStatus": "BELUM_KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000108",
+      "address": "Jl. Siliwangi No. 41",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "002",
+      "rt": "003",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-003",
+      "familyRelation": "ANAK",
+      "createdAt": "2026-05-20T08:14:00.000Z",
+      "demoFocus": "Siswa SMP (usia 6-17), peserta program beasiswa prestasi"
+    },
+    {
+      "id": "cit-cikole-11",
+      "citizenId": "cit-cikole-11",
+      "hasLoginAccount": true,
+      "username": "joko.cikole",
+      "email": "joko.susilo@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272041206650011",
+      "kkNumber": "3272040101160004",
+      "fullName": "Joko Susilo",
+      "gender": "MALE",
+      "birthPlace": "Bogor",
+      "birthDate": "1965-06-12",
+      "religion": "ISLAM",
+      "education": "SMA",
+      "occupation": "PETANI",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000111",
+      "address": "Jl. Suryakencana No. 88",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "002",
+      "rt": "004",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-004",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-06-18T09:00:00.000Z",
+      "demoFocus": "Warga lansia (56+), status kesehatan OBSERVATION, penolakan surat & konfirmasi aduan"
+    },
+    {
+      "id": "cit-cikole-12",
+      "citizenId": "cit-cikole-12",
+      "hasLoginAccount": true,
+      "username": "yanti.cikole",
+      "email": "yanti.rohmayanti@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272045409680012",
+      "kkNumber": "3272040101160004",
+      "fullName": "Yanti Rohmayanti",
+      "gender": "FEMALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1968-09-14",
+      "religion": "ISLAM",
+      "education": "SMP",
+      "occupation": "IRT",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000112",
+      "address": "Jl. Suryakencana No. 88",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "002",
+      "rt": "004",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-004",
+      "familyRelation": "ISTRI",
+      "createdAt": "2026-06-18T09:05:00.000Z",
+      "demoFocus": "Warga lansia (56+), status kesehatan CRITICAL (riwayat hipertensi/diabetes untuk HealthDashboard)"
+    },
+    {
+      "id": "cit-cikole-13",
+      "citizenId": "cit-cikole-13",
+      "hasLoginAccount": true,
+      "username": "bagus.cikole",
+      "email": "bagus.setiawan@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272041911910013",
+      "kkNumber": "3272040101160005",
+      "fullName": "Bagus Setiawan",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1991-11-19",
+      "religion": "BUDDHA",
+      "education": "SARJANA",
+      "occupation": "SWASTA",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000113",
+      "address": "Jl. Perintis Kemerdekaan No. 15",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "003",
+      "rt": "005",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-005",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-08-05T08:10:00.000Z",
+      "demoFocus": "Warga RW 003 (RT 005), SPPT PBB status MENUNGGAK, & aspirasi taman lingkungan"
+    },
+    {
+      "id": "cit-cikole-14",
+      "citizenId": "cit-cikole-14",
+      "hasLoginAccount": true,
+      "username": "maya.cikole",
+      "email": "maya.anggraini@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272044503940014",
+      "kkNumber": "3272040101160005",
+      "fullName": "Maya Anggraini",
+      "gender": "FEMALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1994-03-05",
+      "religion": "BUDDHA",
+      "education": "DIPLOMA",
+      "occupation": "WIRASWASTA",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000114",
+      "address": "Jl. Perintis Kemerdekaan No. 15",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "003",
+      "rt": "005",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-005",
+      "familyRelation": "ISTRI",
+      "createdAt": "2026-08-05T08:12:00.000Z",
+      "demoFocus": "Ibu hamil kehamilan ke-2 (ANC status MONITORING) & pengajuan surat domisili usaha"
+    },
+    {
+      "id": "cit-cikole-15",
+      "citizenId": "cit-cikole-15",
+      "hasLoginAccount": true,
+      "username": "rizal.cikole",
+      "email": "rizal.fauzi@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272042802790015",
+      "kkNumber": "3272040101160006",
+      "fullName": "Rizal Fauzi",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1979-02-28",
+      "religion": "ISLAM",
+      "education": "SMA",
+      "occupation": "SWASTA",
+      "maritalStatus": "KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000115",
+      "address": "Jl. Bhayangkara No. 7",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "003",
+      "rt": "006",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-006",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-09-12T08:10:00.000Z",
+      "demoFocus": "Warga RT 006 / RW 003, pembayaran PBB LUNAS, pengajuan aduan sampah"
+    },
+    {
+      "id": "cit-cikole-16",
+      "citizenId": "cit-cikole-16",
+      "hasLoginAccount": true,
+      "username": "putri.cikole",
+      "email": "putri.azzahra@warga.cikole.wk.id",
+      "password": "BumiWarga@2026",
+      "role": "CITIZEN",
+      "roles": [
+        "CITIZEN"
+      ],
+      "nik": "3272045707040016",
+      "kkNumber": "3272040101160006",
+      "fullName": "Putri Azzahra",
+      "gender": "FEMALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "2004-07-17",
+      "religion": "ISLAM",
+      "education": "SMA",
+      "occupation": "PELAJAR",
+      "maritalStatus": "BELUM_KAWIN",
+      "citizenship": "WNI",
+      "phone": "081312000116",
+      "address": "Jl. Bhayangkara No. 7",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "003",
+      "rt": "006",
+      "residentStatus": "ACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-006",
+      "familyRelation": "ANAK",
+      "createdAt": "2026-09-12T08:15:00.000Z",
+      "demoFocus": "Mahasiswa / usia 18-35, pengajuan beasiswa pendidikan & voting aspirasi pemuda"
+    },
+    {
+      "id": "cit-cikole-17",
+      "citizenId": "cit-cikole-17",
+      "hasLoginAccount": false,
+      "nik": "3272040304800017",
+      "kkNumber": "3272040101160007",
+      "fullName": "Darmawan Putra",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1980-04-03",
+      "religion": "HINDU",
+      "education": "SARJANA",
+      "occupation": "SWASTA",
+      "maritalStatus": "CERAI_HIDUP",
+      "citizenship": "WNI",
+      "phone": "081312000117",
+      "address": "Jl. Cikole Dalam No. 3",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "001",
+      "rt": "001",
+      "residentStatus": "INACTIVE",
+      "livingStatus": "Living",
+      "familyId": "fam-cikole-007",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-02-02T08:10:00.000Z",
+      "demoFocus": "Data historis Warga Pindah (INACTIVE) untuk menghidupkan kartu Warga Pindah di CitizenDashboard"
+    },
+    {
+      "id": "cit-cikole-18",
+      "citizenId": "cit-cikole-18",
+      "hasLoginAccount": false,
+      "nik": "3272041112520018",
+      "kkNumber": "3272040101160008",
+      "fullName": "H. Mulyana (Alm.)",
+      "gender": "MALE",
+      "birthPlace": "Sukabumi",
+      "birthDate": "1952-12-11",
+      "religion": "ISLAM",
+      "education": "SD",
+      "occupation": "TIDAK_BEKERJA",
+      "maritalStatus": "CERAI_MATI",
+      "citizenship": "WNI",
+      "phone": "-",
+      "address": "Jl. Veteran No. 19",
+      "province": "Jawa Barat",
+      "city": "Kota Sukabumi",
+      "district": "Cikole",
+      "village": "Cikole",
+      "rw": "003",
+      "rt": "005",
+      "residentStatus": "DECEASED",
+      "livingStatus": "Deceased",
+      "familyId": "fam-cikole-008",
+      "familyRelation": "KEPALA_KELUARGA",
+      "createdAt": "2026-01-18T08:10:00.000Z",
+      "demoFocus": "Data historis Warga Meninggal (DECEASED) untuk kartu Warga Meninggal di CitizenDashboard"
+    }
+  ],
+  "dashboardSeeds": {
+    "administrativeRequests": [
+      {
+        "id": "req-cikole-01",
+        "requestNumber": "ADM-CKL-2026-001",
+        "requestType": "SKTM",
+        "citizenId": "cit-cikole-01",
+        "rt": "001",
+        "rw": "001",
+        "requestStatus": "COMPLETED",
+        "priority": "NORMAL",
+        "submissionDate": "2026-11-05T09:00:00.000Z",
+        "purpose": "Pengajuan beasiswa sekolah anak (Raka Pratama)"
+      },
+      {
+        "id": "req-cikole-02",
+        "requestNumber": "ADM-CKL-2026-002",
+        "requestType": "SURAT_PENGANTAR",
+        "citizenId": "cit-cikole-05",
+        "rt": "002",
+        "rw": "001",
+        "requestStatus": "SUBMITTED",
+        "priority": "URGENT",
+        "submissionDate": "2026-12-12T10:15:00.000Z",
+        "purpose": "Pengurusan perpanjangan KTP dan KK baru"
+      },
+      {
+        "id": "req-cikole-03",
+        "requestNumber": "ADM-CKL-2026-003",
+        "requestType": "SKTM",
+        "citizenId": "cit-cikole-06",
+        "rt": "002",
+        "rw": "001",
+        "requestStatus": "RT_VERIFIED",
+        "priority": "NORMAL",
+        "submissionDate": "2026-12-11T14:20:00.000Z",
+        "purpose": "Keringanan biaya pemeriksaan kesehatan"
+      },
+      {
+        "id": "req-cikole-04",
+        "requestNumber": "ADM-CKL-2026-004",
+        "requestType": "SURAT_PENGANTAR",
+        "citizenId": "cit-cikole-09",
+        "rt": "003",
+        "rw": "002",
+        "requestStatus": "RW_VERIFIED",
+        "priority": "NORMAL",
+        "submissionDate": "2026-12-10T11:30:00.000Z",
+        "purpose": "Surat pengantar izin usaha mikro rumahan"
+      },
+      {
+        "id": "req-cikole-05",
+        "requestNumber": "ADM-CKL-2026-005",
+        "requestType": "SKTM",
+        "citizenId": "cit-cikole-11",
+        "rt": "004",
+        "rw": "002",
+        "requestStatus": "REJECTED",
+        "priority": "NORMAL",
+        "submissionDate": "2026-12-08T08:45:00.000Z",
+        "purpose": "Keperluan tidak lengkap (untuk demo penolakan RT)"
+      },
+      {
+        "id": "req-cikole-06",
+        "requestNumber": "ADM-CKL-2026-006",
+        "requestType": "SURAT_PENGANTAR",
+        "citizenId": "cit-cikole-14",
+        "rt": "005",
+        "rw": "003",
+        "requestStatus": "COMPLETED",
+        "priority": "NORMAL",
+        "submissionDate": "2026-12-01T09:10:00.000Z",
+        "purpose": "Surat domisili usaha dagang"
+      }
+    ],
+    "letters": [
+      {
+        "id": "ltr-cikole-01",
+        "letterNumber": "470/001/SKTM/CKL/XI/2026",
+        "letterType": "SKTM",
+        "citizenId": "cit-cikole-01",
+        "letterStatus": "ISSUED",
+        "createdAt": "2026-11-06T11:00:00.000Z"
+      },
+      {
+        "id": "ltr-cikole-02",
+        "letterNumber": "470/002/SP/CKL/XII/2026",
+        "letterType": "SURAT_PENGANTAR",
+        "citizenId": "cit-cikole-14",
+        "letterStatus": "ISSUED",
+        "createdAt": "2026-12-02T10:30:00.000Z"
+      },
+      {
+        "id": "ltr-cikole-03",
+        "letterNumber": "470/003/SP/CKL/XII/2026",
+        "letterType": "SURAT_PENGANTAR",
+        "citizenId": "cit-cikole-09",
+        "letterStatus": "PENDING_SIGNATURE",
+        "createdAt": "2026-12-13T09:00:00.000Z"
+      },
+      {
+        "id": "ltr-cikole-04",
+        "letterNumber": "470/004/SKTM/CKL/X/2026",
+        "letterType": "SKTM",
+        "citizenId": "cit-cikole-15",
+        "letterStatus": "REVOKED",
+        "createdAt": "2026-10-18T14:00:00.000Z"
+      },
+      {
+        "id": "ltr-cikole-05",
+        "letterNumber": "470/005/SP/CKL/XII/2026",
+        "letterType": "SURAT_PENGANTAR",
+        "citizenId": "cit-cikole-16",
+        "letterStatus": "DRAFT",
+        "createdAt": "2026-12-14T07:30:00.000Z"
+      }
+    ],
+    "complaints": [
+      {
+        "id": "cmp-cikole-01",
+        "trackingNumber": "CMP-CKL-2026-001",
+        "citizenId": "cit-cikole-01",
+        "rt": "001",
+        "rw": "001",
+        "category": "INFRASTRUCTURE",
+        "priority": "CRITICAL",
+        "status": "ASSIGNED",
+        "title": "Jalan Berlubang & Drainase Mampet di Jl. Zaenal Zakse",
+        "createdAt": "2026-12-12T08:00:00.000Z"
+      },
+      {
+        "id": "cmp-cikole-02",
+        "trackingNumber": "CMP-CKL-2026-002",
+        "citizenId": "cit-cikole-05",
+        "rt": "002",
+        "rw": "001",
+        "category": "INFRASTRUCTURE",
+        "priority": "HIGH",
+        "status": "SUBMITTED",
+        "title": "Lampu Penerangan Jalan Umum (PJU) Padam RT 002",
+        "createdAt": "2026-12-13T19:00:00.000Z"
+      },
+      {
+        "id": "cmp-cikole-03",
+        "trackingNumber": "CMP-CKL-2026-003",
+        "citizenId": "cit-cikole-08",
+        "rt": "003",
+        "rw": "002",
+        "category": "ENVIRONMENT",
+        "priority": "MEDIUM",
+        "status": "IN_REVIEW",
+        "title": "Penumpukan Sampah di Pojok Jl. Siliwangi",
+        "createdAt": "2026-12-10T09:30:00.000Z"
+      },
+      {
+        "id": "cmp-cikole-04",
+        "trackingNumber": "CMP-CKL-2026-004",
+        "citizenId": "cit-cikole-15",
+        "rt": "006",
+        "rw": "003",
+        "category": "PUBLIC_SERVICE",
+        "priority": "LOW",
+        "status": "RESOLVED",
+        "title": "Jadwal Pengangkutan Sampah Terlambat di RT 006",
+        "createdAt": "2026-12-03T10:00:00.000Z",
+        "resolvedAt": "2026-12-05T15:00:00.000Z"
+      },
+      {
+        "id": "cmp-cikole-05",
+        "trackingNumber": "CMP-CKL-2026-005",
+        "citizenId": "cit-cikole-11",
+        "rt": "004",
+        "rw": "002",
+        "category": "SOCIAL",
+        "priority": "LOW",
+        "status": "CLOSED",
+        "title": "Usulan Penertiban Parkir Liar Depan Pasar",
+        "createdAt": "2026-11-21T13:00:00.000Z",
+        "resolvedAt": "2026-11-24T16:00:00.000Z"
+      }
+    ],
+    "aspirations": [
+      {
+        "id": "asp-cikole-01",
+        "citizenId": "cit-cikole-01",
+        "category": "INFRASTRUCTURE",
+        "status": "SUBMITTED",
+        "subject": "Perbaikan Trotoar Ramah Disabilitas Jl. Zaenal Zakse",
+        "votes": 24,
+        "submissionDate": "2026-12-10T09:00:00.000Z"
+      },
+      {
+        "id": "asp-cikole-02",
+        "citizenId": "cit-cikole-09",
+        "category": "ECONOMY",
+        "status": "IN_REVIEW",
+        "subject": "Pelatihan Digital Marketing untuk UMKM Kelurahan Cikole",
+        "votes": 37,
+        "submissionDate": "2026-12-06T10:30:00.000Z"
+      },
+      {
+        "id": "asp-cikole-03",
+        "citizenId": "cit-cikole-13",
+        "category": "ENVIRONMENT",
+        "status": "ASSIGNED",
+        "subject": "Pembuatan Bank Sampah RW 003 dan Taman Bermain Anak",
+        "votes": 19,
+        "submissionDate": "2026-11-28T14:00:00.000Z"
+      },
+      {
+        "id": "asp-cikole-04",
+        "citizenId": "cit-cikole-16",
+        "category": "EDUCATION",
+        "status": "IMPLEMENTED",
+        "subject": "Sudut Baca & Wi-Fi Publik di Balai Kelurahan Cikole",
+        "votes": 52,
+        "submissionDate": "2026-10-15T11:00:00.000Z"
+      }
+    ],
+    "pbbSppt": [
+      {
+        "spptId": "SPPT-CKL-2026-001",
+        "nop": "32.72.040.001.001-0001.0",
+        "citizenId": "cit-cikole-01",
+        "taxpayerName": "Budi Santoso",
+        "objectCategory": "PERUMAHAN",
+        "taxYear": 2026,
+        "taxAmount": 350000,
+        "arrearsAmount": 0,
+        "paymentStatus": "LUNAS",
+        "dueDate": "2026-09-30T00:00:00.000Z"
+      },
+      {
+        "spptId": "SPPT-CKL-2026-002",
+        "nop": "32.72.040.001.002-0012.0",
+        "citizenId": "cit-cikole-05",
+        "taxpayerName": "Andi Wijaya",
+        "objectCategory": "PERUMAHAN",
+        "taxYear": 2026,
+        "taxAmount": 420000,
+        "arrearsAmount": 420000,
+        "paymentStatus": "BELUM LUNAS",
+        "dueDate": "2026-12-31T00:00:00.000Z"
+      },
+      {
+        "spptId": "SPPT-CKL-2026-003",
+        "nop": "32.72.040.001.003-0041.0",
+        "citizenId": "cit-cikole-08",
+        "taxpayerName": "Hendra Gunawan",
+        "objectCategory": "KOMERSIAL",
+        "taxYear": 2026,
+        "taxAmount": 1250000,
+        "arrearsAmount": 0,
+        "paymentStatus": "LUNAS",
+        "dueDate": "2026-09-30T00:00:00.000Z"
+      },
+      {
+        "spptId": "SPPT-CKL-2026-004",
+        "nop": "32.72.040.001.004-0088.0",
+        "citizenId": "cit-cikole-11",
+        "taxpayerName": "Joko Susilo",
+        "objectCategory": "PERUMAHAN",
+        "taxYear": 2026,
+        "taxAmount": 275000,
+        "arrearsAmount": 275000,
+        "paymentStatus": "BELUM LUNAS",
+        "dueDate": "2026-09-30T00:00:00.000Z"
+      },
+      {
+        "spptId": "SPPT-CKL-2026-005",
+        "nop": "32.72.040.001.005-0015.0",
+        "citizenId": "cit-cikole-13",
+        "taxpayerName": "Bagus Setiawan",
+        "objectCategory": "PERKANTORAN",
+        "taxYear": 2025,
+        "taxAmount": 950000,
+        "arrearsAmount": 950000,
+        "paymentStatus": "MENUNGGAK",
+        "dueDate": "2025-09-30T00:00:00.000Z"
+      },
+      {
+        "spptId": "SPPT-CKL-2026-006",
+        "nop": "32.72.040.001.006-0007.0",
+        "citizenId": "cit-cikole-15",
+        "taxpayerName": "Rizal Fauzi",
+        "objectCategory": "SOSIAL",
+        "taxYear": 2026,
+        "taxAmount": 180000,
+        "arrearsAmount": 0,
+        "paymentStatus": "LUNAS",
+        "dueDate": "2026-09-30T00:00:00.000Z"
+      }
+    ],
+    "healthProfiles": [
+      {
+        "id": "hp-cikole-01",
+        "citizenId": "cit-cikole-01",
+        "bloodType": "O",
+        "rhesus": "+",
+        "healthStatus": "HEALTHY",
+        "diseases": []
+      },
+      {
+        "id": "hp-cikole-02",
+        "citizenId": "cit-cikole-02",
+        "bloodType": "A",
+        "rhesus": "+",
+        "healthStatus": "OBSERVATION",
+        "diseases": [
+          "Anemia Kehamilan"
+        ]
+      },
+      {
+        "id": "hp-cikole-03",
+        "citizenId": "cit-cikole-04",
+        "bloodType": "O",
+        "rhesus": "+",
+        "healthStatus": "HEALTHY",
+        "diseases": []
+      },
+      {
+        "id": "hp-cikole-04",
+        "citizenId": "cit-cikole-06",
+        "bloodType": "B",
+        "rhesus": "+",
+        "healthStatus": "HEALTHY",
+        "diseases": []
+      },
+      {
+        "id": "hp-cikole-05",
+        "citizenId": "cit-cikole-07",
+        "bloodType": "AB",
+        "rhesus": "+",
+        "healthStatus": "OBSERVATION",
+        "diseases": [
+          "Gizi Kurang"
+        ]
+      },
+      {
+        "id": "hp-cikole-06",
+        "citizenId": "cit-cikole-09",
+        "bloodType": "A",
+        "rhesus": "+",
+        "healthStatus": "TREATMENT",
+        "diseases": [
+          "Asma"
+        ]
+      },
+      {
+        "id": "hp-cikole-07",
+        "citizenId": "cit-cikole-11",
+        "bloodType": "B",
+        "rhesus": "+",
+        "healthStatus": "OBSERVATION",
+        "diseases": [
+          "Hipertensi"
+        ]
+      },
+      {
+        "id": "hp-cikole-08",
+        "citizenId": "cit-cikole-12",
+        "bloodType": "AB",
+        "rhesus": "+",
+        "healthStatus": "CRITICAL",
+        "diseases": [
+          "Hipertensi",
+          "Diabetes Melitus"
+        ]
+      }
+    ],
+    "posyanduVisits": [
+      {
+        "id": "pos-cikole-01",
+        "citizenId": "cit-cikole-04",
+        "posyanduName": "Posyandu Melati RW 001",
+        "visitDate": "2026-12-05",
+        "weight": 13.8,
+        "height": 94,
+        "nutritionStatus": "GOOD",
+        "developmentStatus": "NORMAL",
+        "vitaminType": "VITAMIN_A"
+      },
+      {
+        "id": "pos-cikole-02",
+        "citizenId": "cit-cikole-07",
+        "posyanduName": "Posyandu Melati RW 001",
+        "visitDate": "2026-12-08",
+        "weight": 9.4,
+        "height": 82.5,
+        "nutritionStatus": "UNDERWEIGHT",
+        "developmentStatus": "NEEDS_MONITORING",
+        "vitaminType": "VITAMIN_A"
+      },
+      {
+        "id": "pos-cikole-03",
+        "citizenId": "cit-cikole-02",
+        "posyanduName": "Posyandu Melati RW 001",
+        "visitDate": "2026-11-12",
+        "weight": 58,
+        "height": 158,
+        "nutritionStatus": "GOOD",
+        "developmentStatus": "NORMAL",
+        "vitaminType": "VITAMIN_B"
+      },
+      {
+        "id": "pos-cikole-04",
+        "citizenId": "cit-cikole-04",
+        "posyanduName": "Posyandu Melati RW 001",
+        "visitDate": "2026-11-05",
+        "weight": 13.5,
+        "height": 93.2,
+        "nutritionStatus": "GOOD",
+        "developmentStatus": "NORMAL",
+        "vitaminType": "VITAMIN_C"
+      }
+    ],
+    "ancVisits": [
+      {
+        "id": "anc-cikole-01",
+        "pregnancyId": "preg-cikole-01",
+        "citizenId": "cit-cikole-02",
+        "visitNumber": 3,
+        "visitDate": "2026-12-07",
+        "riskStatus": "HIGH_RISK",
+        "followUpRequired": true,
+        "referralRequired": true,
+        "nextVisitDate": "2026-12-21"
+      },
+      {
+        "id": "anc-cikole-02",
+        "pregnancyId": "preg-cikole-02",
+        "citizenId": "cit-cikole-06",
+        "visitNumber": 2,
+        "visitDate": "2026-12-09",
+        "riskStatus": "NORMAL",
+        "followUpRequired": false,
+        "referralRequired": false,
+        "nextVisitDate": "2027-01-09"
+      },
+      {
+        "id": "anc-cikole-03",
+        "pregnancyId": "preg-cikole-03",
+        "citizenId": "cit-cikole-14",
+        "visitNumber": 4,
+        "visitDate": "2026-12-11",
+        "riskStatus": "MONITORING",
+        "followUpRequired": true,
+        "referralRequired": false,
+        "nextVisitDate": "2026-12-25"
+      }
+    ],
+    "referrals": [
+      {
+        "id": "ref-cikole-01",
+        "citizenId": "cit-cikole-02",
+        "referralDate": "2026-12-08",
+        "referralType": "MATERNAL_HIGH_RISK",
+        "referralStatus": "PENDING",
+        "priority": "HIGH",
+        "sourceFacility": "UPTD Puskesmas Cikole",
+        "destinationReference": "RSUD R. Syamsudin, SH Kota Sukabumi",
+        "reason": "Anemia kehamilan trimester 3 perlu konsultasi Sp.OG"
+      },
+      {
+        "id": "ref-cikole-02",
+        "citizenId": "cit-cikole-09",
+        "referralDate": "2026-12-04",
+        "referralType": "OUTPATIENT_SPECIALIST",
+        "referralStatus": "ACCEPTED",
+        "priority": "MEDIUM",
+        "sourceFacility": "UPTD Puskesmas Cikole",
+        "destinationReference": "RSUD R. Syamsudin, SH Kota Sukabumi",
+        "reason": "Evaluasi lanjutan asma persisten"
+      },
+      {
+        "id": "ref-cikole-03",
+        "citizenId": "cit-cikole-12",
+        "referralDate": "2026-11-22",
+        "referralType": "CHRONIC_DISEASE",
+        "referralStatus": "COMPLETED",
+        "priority": "HIGH",
+        "sourceFacility": "UPTD Puskesmas Cikole",
+        "destinationReference": "RSUD R. Syamsudin, SH Kota Sukabumi",
+        "reason": "Kontrol komplikasi hipertensi dan diabetes"
+      }
+    ],
+    "education": {
+      "schools": [
+        {
+          "id": "sch-cikole-01",
+          "name": "SDN Cikole 1",
+          "type": "SD",
+          "village": "Cikole"
+        },
+        {
+          "id": "sch-cikole-02",
+          "name": "SMPN 2 Kota Sukabumi",
+          "type": "SMP",
+          "village": "Cikole"
+        },
+        {
+          "id": "sch-cikole-03",
+          "name": "SMAN 3 Kota Sukabumi",
+          "type": "SMA",
+          "village": "Cikole"
+        }
+      ],
+      "students": [
+        {
+          "id": "stu-cikole-01",
+          "citizenId": "cit-cikole-03",
+          "schoolId": "sch-cikole-01",
+          "educationLevel": "SD",
+          "grade": "Kelas 6",
+          "scholarshipStatus": "ACTIVE"
+        },
+        {
+          "id": "stu-cikole-02",
+          "citizenId": "cit-cikole-10",
+          "schoolId": "sch-cikole-02",
+          "educationLevel": "SMP",
+          "grade": "Kelas 9",
+          "scholarshipStatus": "ACTIVE"
+        },
+        {
+          "id": "stu-cikole-03",
+          "citizenId": "cit-cikole-16",
+          "schoolId": "sch-cikole-03",
+          "educationLevel": "SMA",
+          "grade": "Lulus / Beasiswa Kuliah",
+          "scholarshipStatus": "ACTIVE"
+        }
+      ],
+      "dropouts": 0,
+      "literacyEnrollments": 2
+    }
+  }
+}
