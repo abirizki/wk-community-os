@@ -1,0 +1,461 @@
+/**
+ * src/routes/superadmin.routes.js
+ * Live SuperAdmin Control Plane API:
+ * - Real-time Node.js server telemetry (Memory, CPU, Hard Disk, DB status)
+ * - Active online user sessions (MySQL sessions table) + Force Logout
+ * - Runtime error/bug tracker & live activity stream
+ * - Dynamic Multi-Kelurahan / RW / RT / Specific Data Visualization Analytics
+ */
+
+const express = require('express');
+const path = require('path');
+const pool = require('../db/pool');
+const { checkDatabase } = require('../db/check');
+const { requireAuth, requireRole } = require('../middleware/auth.middleware');
+const wilayahRepository = require('../repositories/wilayah.repository');
+
+const { RuntimeMetricsAdapter } = require('../../packages/System/src/Telemetry/RuntimeMetricsAdapter');
+const { LiveActivityFeedService } = require('../../packages/System/src/Telemetry/LiveActivityFeedService');
+const { ErrorTelemetryService } = require('../../packages/System/src/Telemetry/ErrorTelemetryService');
+
+const router = express.Router();
+
+const runtimeMetrics = new RuntimeMetricsAdapter({
+  storageDir: path.resolve(__dirname, '../../storage')
+});
+const activityFeed = new LiveActivityFeedService({ maxEntries: 500 });
+const errorTelemetry = new ErrorTelemetryService();
+
+async function safeQuery(sql, params = [], fallback = []) {
+  try {
+    const [rows] = await pool.query(sql, params);
+    return rows || fallback;
+  } catch (_err) {
+    return fallback;
+  }
+}
+
+async function getLiveOnlineSessions() {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const rows = await safeQuery(
+    'SELECT session_id, expires, data FROM sessions WHERE expires > ? ORDER BY expires DESC LIMIT 200',
+    [nowSec],
+    []
+  );
+
+  const users = [];
+  const seen = new Set();
+
+  for (const row of rows) {
+    try {
+      const parsed = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+      const u = parsed && parsed.user;
+      if (!u) continue;
+      const key = String(u.id || u.username || row.session_id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      users.push({
+        sessionId: row.session_id,
+        userId: u.id || null,
+        username: u.username || '-',
+        nama: u.nama || u.username || '-',
+        role: u.role || 'warga',
+        kelurahan: u.kelurahan || 'Kebonjati',
+        rw: u.rw || null,
+        rt: u.rt || null,
+        expiresAt: new Date(Number(row.expires) * 1000).toISOString()
+      });
+    } catch (_err) {
+      // Skip malformed session rows
+    }
+  }
+
+  return {
+    onlineCount: users.length,
+    activeSessionsCount: rows.length,
+    users
+  };
+}
+
+// GET /api/superadmin/overview - Real-time System Health, Online Users, Global KPIs, Errors & Feed
+router.get('/overview', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const [dbHealth, onlineUsers, kelurahanList, wargaCount, kkCount, userCount, docRows, complaintRows] = await Promise.all([
+      checkDatabase().catch(() => ({ connected: false })),
+      getLiveOnlineSessions(),
+      wilayahRepository.getAllKelurahan().catch(() => []),
+      safeQuery('SELECT COUNT(*) AS total FROM warga', [], [{ total: 0 }]),
+      safeQuery('SELECT COUNT(*) AS total FROM kartu_keluarga', [], [{ total: 0 }]),
+      safeQuery("SELECT COUNT(*) AS total FROM users WHERE status = 'active'", [], [{ total: 0 }]),
+      safeQuery('SELECT status, COUNT(*) AS cnt FROM dokumen_request GROUP BY status', [], []),
+      safeQuery('SELECT status, COUNT(*) AS cnt FROM pengaduan GROUP BY status', [], [])
+    ]);
+
+    const docStats = { total: 0, success: 0, pending: 0, rejected: 0 };
+    for (const r of docRows) {
+      const c = Number(r.cnt || 0);
+      const st = String(r.status || '').toUpperCase();
+      docStats.total += c;
+      if (['COMPLETED', 'ISSUED', 'SELESAI', 'DISETUJUI', 'APPROVED_KELURAHAN'].includes(st)) {
+        docStats.success += c;
+      } else if (['REJECTED', 'DITOLAK', 'REVOKED', 'CANCELLED', 'FAILED'].includes(st)) {
+        docStats.rejected += c;
+      } else {
+        docStats.pending += c;
+      }
+    }
+
+    const complaintStats = { total: 0, open: 0, resolved: 0 };
+    for (const r of complaintRows) {
+      const c = Number(r.cnt || 0);
+      const st = String(r.status || '').toUpperCase();
+      complaintStats.total += c;
+      if (['RESOLVED', 'CLOSED', 'SELESAI'].includes(st)) {
+        complaintStats.resolved += c;
+      } else {
+        complaintStats.open += c;
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        generatedAt: new Date().toISOString(),
+        systemHealth: runtimeMetrics.collectSnapshot(),
+        database: dbHealth,
+        onlineUsers,
+        globalSummary: {
+          totalKelurahan: kelurahanList.length,
+          totalWarga: Number(wargaCount[0]?.total || 0),
+          totalKK: Number(kkCount[0]?.total || 0),
+          totalActiveUsers: Number(userCount[0]?.total || 0),
+          documents: docStats,
+          complaints: complaintStats
+        },
+        errorSummary: errorTelemetry.getSummary(),
+        recentErrors: errorTelemetry.listErrors().slice(0, 20),
+        activityStats: activityFeed.getActivityStats(60),
+        recentActivity: activityFeed.getRecent({ limit: 30 })
+      }
+    });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'overview', severity: 'ERROR' });
+    res.status(500).json({ success: false, message: 'Gagal memuat SuperAdmin overview.' });
+  }
+});
+
+// GET /api/superadmin/kelurahan-analytics - Visualisasi Data Spesifik per Kelurahan / RW / RT
+router.get('/kelurahan-analytics', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const selectedKecamatan = req.query.kecamatan && req.query.kecamatan !== 'ALL' ? String(req.query.kecamatan).trim() : 'ALL';
+    const selectedKelurahan = req.query.kelurahan && req.query.kelurahan !== 'ALL' ? String(req.query.kelurahan).trim() : 'ALL';
+    const selectedRw = req.query.rw && req.query.rw !== 'ALL' ? String(req.query.rw).trim() : 'ALL';
+    const selectedRt = req.query.rt && req.query.rt !== 'ALL' ? String(req.query.rt).trim() : 'ALL';
+
+    const [kecamatanList, kelurahanList] = await Promise.all([
+      wilayahRepository.getAllKecamatan().catch(() => []),
+      wilayahRepository.getAllKelurahan(selectedKecamatan !== 'ALL' ? selectedKecamatan : null).catch(() => [])
+    ]);
+
+    // Build dynamic WHERE clauses for warga-scoped queries
+    const wargaConds = ['1=1'];
+    const wargaParams = [];
+    if (selectedKelurahan !== 'ALL') {
+      wargaConds.push('LOWER(w.kelurahan) = LOWER(?)');
+      wargaParams.push(selectedKelurahan);
+    }
+    if (selectedRw !== 'ALL') {
+      wargaConds.push('w.rw = ?');
+      wargaParams.push(selectedRw);
+    }
+    if (selectedRt !== 'ALL') {
+      wargaConds.push('w.rt = ?');
+      wargaParams.push(selectedRt);
+    }
+    const wargaWhere = wargaConds.join(' AND ');
+
+    // Dynamic RW/RT dropdown options for selected kelurahan
+    const rwFilterWhere = selectedKelurahan !== 'ALL' ? 'WHERE LOWER(kelurahan) = LOWER(?)' : '';
+    const rwFilterParams = selectedKelurahan !== 'ALL' ? [selectedKelurahan] : [];
+    const rtFilterConds = [];
+    const rtFilterParams = [];
+    if (selectedKelurahan !== 'ALL') {
+      rtFilterConds.push('LOWER(kelurahan) = LOWER(?)');
+      rtFilterParams.push(selectedKelurahan);
+    }
+    if (selectedRw !== 'ALL') {
+      rtFilterConds.push('rw = ?');
+      rtFilterParams.push(selectedRw);
+    }
+    const rtFilterWhere = rtFilterConds.length ? `WHERE ${rtFilterConds.join(' AND ')}` : '';
+
+    const [
+      rwRows,
+      rtRows,
+      wargaSummaryRows,
+      genderRows,
+      ageRows,
+      rwDistRows,
+      occRows,
+      statusRows,
+      docStatusRows,
+      docTypeRows,
+      complaintCatRows,
+      complaintStatusRows,
+      pbbRows,
+      posyanduRows,
+      userRoleRows
+    ] = await Promise.all([
+      safeQuery(`SELECT DISTINCT rw FROM warga ${rwFilterWhere} ORDER BY rw ASC`, rwFilterParams, []),
+      safeQuery(`SELECT DISTINCT rt FROM warga ${rtFilterWhere} ORDER BY rt ASC`, rtFilterParams, []),
+      safeQuery(
+        `SELECT COUNT(*) AS totalWarga, COUNT(DISTINCT w.no_kk) AS totalKK FROM warga w WHERE ${wargaWhere}`,
+        wargaParams,
+        [{ totalWarga: 0, totalKK: 0 }]
+      ),
+      safeQuery(
+        `SELECT w.jenis_kelamin AS kode, COUNT(*) AS value FROM warga w WHERE ${wargaWhere} GROUP BY w.jenis_kelamin`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT
+           SUM(CASE WHEN TIMESTAMPDIFF(YEAR, w.tanggal_lahir, CURDATE()) <= 5 THEN 1 ELSE 0 END) AS age_0_5,
+           SUM(CASE WHEN TIMESTAMPDIFF(YEAR, w.tanggal_lahir, CURDATE()) BETWEEN 6 AND 17 THEN 1 ELSE 0 END) AS age_6_17,
+           SUM(CASE WHEN TIMESTAMPDIFF(YEAR, w.tanggal_lahir, CURDATE()) BETWEEN 18 AND 35 THEN 1 ELSE 0 END) AS age_18_35,
+           SUM(CASE WHEN TIMESTAMPDIFF(YEAR, w.tanggal_lahir, CURDATE()) BETWEEN 36 AND 55 THEN 1 ELSE 0 END) AS age_36_55,
+           SUM(CASE WHEN TIMESTAMPDIFF(YEAR, w.tanggal_lahir, CURDATE()) >= 56 THEN 1 ELSE 0 END) AS age_56_plus
+         FROM warga w WHERE ${wargaWhere}`,
+        wargaParams,
+        [{}]
+      ),
+      safeQuery(
+        `SELECT CONCAT('RW ', w.rw) AS name, COUNT(*) AS value FROM warga w WHERE ${wargaWhere} GROUP BY w.rw ORDER BY w.rw ASC`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT COALESCE(NULLIF(TRIM(w.pekerjaan), ''), 'Lainnya') AS name, COUNT(*) AS value
+         FROM warga w WHERE ${wargaWhere}
+         GROUP BY name ORDER BY value DESC LIMIT 8`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT COALESCE(w.status_kependudukan, 'Tetap') AS name, COUNT(*) AS value
+         FROM warga w WHERE ${wargaWhere} GROUP BY name`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT d.status, COUNT(*) AS cnt
+         FROM dokumen_request d
+         LEFT JOIN warga w ON d.nik_pemohon = w.nik
+         WHERE ${wargaWhere}
+         GROUP BY d.status`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT COALESCE(NULLIF(TRIM(d.jenis_surat), ''), 'Lainnya') AS name, COUNT(*) AS value
+         FROM dokumen_request d
+         LEFT JOIN warga w ON d.nik_pemohon = w.nik
+         WHERE ${wargaWhere}
+         GROUP BY name ORDER BY value DESC LIMIT 6`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT COALESCE(NULLIF(TRIM(p.kategori), ''), 'Umum') AS name, COUNT(*) AS value
+         FROM pengaduan p
+         LEFT JOIN warga w ON p.nik_pelapor = w.nik
+         WHERE ${wargaWhere}
+         GROUP BY name ORDER BY value DESC LIMIT 6`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT p.status, COUNT(*) AS cnt
+         FROM pengaduan p
+         LEFT JOIN warga w ON p.nik_pelapor = w.nik
+         WHERE ${wargaWhere}
+         GROUP BY p.status`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT pb.status_pembayaran AS status, COUNT(*) AS cnt, COALESCE(SUM(pb.nominal), 0) AS totalNominal
+         FROM pbb pb
+         LEFT JOIN warga w ON pb.nik_warga = w.nik
+         WHERE ${wargaWhere}
+         GROUP BY pb.status_pembayaran`,
+        wargaParams,
+        []
+      ),
+      safeQuery(
+        `SELECT COUNT(*) AS totalKunjungan, COUNT(DISTINCT ps.nik_warga) AS unikWarga
+         FROM posyandu ps
+         LEFT JOIN warga w ON ps.nik_warga = w.nik
+         WHERE ${wargaWhere}`,
+        wargaParams,
+        [{ totalKunjungan: 0, unikWarga: 0 }]
+      ),
+      safeQuery(
+        selectedKelurahan !== 'ALL'
+          ? `SELECT role AS name, COUNT(*) AS value FROM users WHERE LOWER(COALESCE(kelurahan, 'Kebonjati')) = LOWER(?) GROUP BY role ORDER BY value DESC`
+          : `SELECT role AS name, COUNT(*) AS value FROM users GROUP BY role ORDER BY value DESC`,
+        selectedKelurahan !== 'ALL' ? [selectedKelurahan] : [],
+        []
+      )
+    ]);
+
+    const age = ageRows[0] || {};
+    const ageDistribution = [
+      { name: '0-5 Thn (Balita)', value: Number(age.age_0_5 || 0) },
+      { name: '6-17 Thn (Pelajar)', value: Number(age.age_6_17 || 0) },
+      { name: '18-35 Thn (Muda)', value: Number(age.age_18_35 || 0) },
+      { name: '36-55 Thn (Produktif)', value: Number(age.age_36_55 || 0) },
+      { name: '56+ Thn (Lansia)', value: Number(age.age_56_plus || 0) }
+    ];
+
+    const genderDistribution = genderRows.map((g) => ({
+      name: g.kode === 'L' ? 'Laki-laki' : (g.kode === 'P' ? 'Perempuan' : String(g.kode || 'Lainnya')),
+      value: Number(g.value || 0)
+    }));
+
+    let totalDokumen = 0;
+    let dokumenBerhasil = 0;
+    let dokumenPending = 0;
+    let dokumenDitolak = 0;
+    for (const r of docStatusRows) {
+      const c = Number(r.cnt || 0);
+      const st = String(r.status || '').toUpperCase();
+      totalDokumen += c;
+      if (['COMPLETED', 'ISSUED', 'SELESAI', 'DISETUJUI', 'APPROVED_KELURAHAN'].includes(st)) dokumenBerhasil += c;
+      else if (['REJECTED', 'DITOLAK', 'REVOKED', 'CANCELLED', 'FAILED'].includes(st)) dokumenDitolak += c;
+      else dokumenPending += c;
+    }
+
+    let totalPengaduan = 0;
+    let pengaduanSelesai = 0;
+    let pengaduanAktif = 0;
+    for (const r of complaintStatusRows) {
+      const c = Number(r.cnt || 0);
+      const st = String(r.status || '').toUpperCase();
+      totalPengaduan += c;
+      if (['RESOLVED', 'CLOSED', 'SELESAI'].includes(st)) pengaduanSelesai += c;
+      else pengaduanAktif += c;
+    }
+
+    let pbbLunasCount = 0;
+    let pbbBelumCount = 0;
+    let pbbTerkumpul = 0;
+    let pbbTunggakan = 0;
+    for (const r of pbbRows) {
+      const st = String(r.status || '').toUpperCase();
+      if (['PAID', 'LUNAS'].includes(st)) {
+        pbbLunasCount += Number(r.cnt || 0);
+        pbbTerkumpul += Number(r.totalNominal || 0);
+      } else {
+        pbbBelumCount += Number(r.cnt || 0);
+        pbbTunggakan += Number(r.totalNominal || 0);
+      }
+    }
+
+    const totalUserAktif = userRoleRows.reduce((s, r) => s + Number(r.value || 0), 0);
+
+    res.json({
+      success: true,
+      data: {
+        filters: {
+          selected: {
+            kecamatan: selectedKecamatan,
+            kelurahan: selectedKelurahan,
+            rw: selectedRw,
+            rt: selectedRt
+          },
+          kecamatanList,
+          kelurahanList,
+          rwList: rwRows.map((r) => r.rw).filter(Boolean),
+          rtList: rtRows.map((r) => r.rt).filter(Boolean)
+        },
+        kpis: {
+          totalWarga: Number(wargaSummaryRows[0]?.totalWarga || 0),
+          totalKK: Number(wargaSummaryRows[0]?.totalKK || 0),
+          totalDokumen,
+          dokumenBerhasil,
+          dokumenPending,
+          dokumenDitolak,
+          totalPengaduan,
+          pengaduanSelesai,
+          pengaduanAktif,
+          pbbLunasCount,
+          pbbBelumCount,
+          pbbTerkumpul,
+          pbbTunggakan,
+          totalPosyandu: Number(posyanduRows[0]?.totalKunjungan || 0),
+          posyanduUnikWarga: Number(posyanduRows[0]?.unikWarga || 0),
+          totalUserAktif
+        },
+        charts: {
+          ageDistribution,
+          genderDistribution,
+          rwDistribution: rwDistRows.map((r) => ({ name: r.name, value: Number(r.value || 0) })),
+          occupationDistribution: occRows.map((r) => ({ name: r.name, value: Number(r.value || 0) })),
+          residentStatusDistribution: statusRows.map((r) => ({ name: r.name, value: Number(r.value || 0) })),
+          documentStatusDistribution: [
+            { name: 'Berhasil / Terbit', value: dokumenBerhasil },
+            { name: 'Diproses / Pending', value: dokumenPending },
+            { name: 'Ditolak / Gagal', value: dokumenDitolak }
+          ],
+          documentTypeDistribution: docTypeRows.map((r) => ({ name: r.name, value: Number(r.value || 0) })),
+          complaintCategoryDistribution: complaintCatRows.map((r) => ({ name: r.name, value: Number(r.value || 0) })),
+          pbbStatusDistribution: [
+            { name: 'Lunas', value: pbbLunasCount },
+            { name: 'Belum Lunas', value: pbbBelumCount }
+          ],
+          userRoleDistribution: userRoleRows.map((r) => ({ name: r.name, value: Number(r.value || 0) }))
+        }
+      }
+    });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'kelurahan-analytics', severity: 'ERROR' });
+    res.status(500).json({ success: false, message: 'Gagal memuat visualisasi data per kelurahan.' });
+  }
+});
+
+// POST /api/superadmin/sessions/:sessionId/revoke - Force Logout user online
+router.post('/sessions/:sessionId/revoke', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    await pool.query('DELETE FROM sessions WHERE session_id = ?', [sessionId]);
+    activityFeed.record({
+      module: 'superadmin',
+      action: 'FORCE_LOGOUT',
+      userId: req.session.user?.id || null,
+      role: 'superadmin',
+      summary: `SuperAdmin memutus sesi aktif ${sessionId.slice(0, 12)}...`
+    });
+    res.json({ success: true, message: 'Sesi pengguna berhasil diputus.' });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'revoke-session', severity: 'ERROR' });
+    res.status(500).json({ success: false, message: 'Gagal memutus sesi pengguna.' });
+  }
+});
+
+// POST /api/superadmin/errors/status - Update status bug di Error Telemetry
+router.post('/errors/status', requireAuth, requireRole('superadmin'), (req, res) => {
+  const { fingerprint, status, note } = req.body || {};
+  if (!fingerprint || !['OPEN', 'INVESTIGATING', 'RESOLVED'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Fingerprint atau status tidak valid.' });
+  }
+  const updated = errorTelemetry.updateStatus(fingerprint, status, note || '');
+  if (!updated) {
+    return res.status(404).json({ success: false, message: 'Error record tidak ditemukan.' });
+  }
+  return res.json({ success: true, data: updated });
+});
+
+module.exports = router;
+module.exports.activityFeed = activityFeed;
+module.exports.errorTelemetry = errorTelemetry;

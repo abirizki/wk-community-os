@@ -39,6 +39,7 @@ import DashboardLurah from './dashboard/DashboardLurah';
 import DashboardAdminKelurahan from './dashboard/DashboardAdminKelurahan';
 import DashboardWarga from './dashboard/DashboardWarga';
 import DashboardWalikota from './dashboard/DashboardWalikota';
+import DashboardSuperAdmin from './dashboard/DashboardSuperAdmin';
 import CommandCenterPage from './CommandCenterPage';
 import DataMaturityPage from './DataMaturityPage';
 
@@ -75,9 +76,9 @@ export default function DashboardHome() {
   if (user?.role === 'camat') {
     return <CommandCenterPage />;
   }
-  // 8. Superadmin (System Health & Data Maturity Platform)
+  // 8. Superadmin (Live Control Panel & Multi-Kelurahan Data Visualization)
   if (user?.role === 'superadmin') {
-    return <DataMaturityPage />;
+    return <DashboardSuperAdmin />;
   }
   // 9. Warga (Citizen Experience & Workflow Stepper)
   if (user?.role === 'warga' || user?.role === 'pengguna' || user?.role === 'user' || !user?.role) {

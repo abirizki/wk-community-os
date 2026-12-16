@@ -74,26 +74,17 @@ export default function DashboardLayout() {
     if (isSuperadmin) {
       return [
         {
-          category: 'Sistem & Otoritas',
+          category: 'Panel Kontrol SuperAdmin',
           items: [
-            { name: 'Beranda Sistem', path: '/dashboard', icon: <Home size={19} /> },
-            { name: 'Command Center Utama', path: '/dashboard/command-center', icon: <Landmark size={19} /> },
-            { name: 'Kelola Hak Akses Pengguna', path: '/dashboard/users', icon: <ShieldCheck size={19} /> },
-            { name: 'Audit Data & Kematangan', path: '/dashboard/data-maturity', icon: <Award size={19} /> },
+            { name: 'Control Panel & Visualisasi', path: '/dashboard', icon: <BarChart3 size={19} /> },
+            { name: 'Command Center Wilayah', path: '/dashboard/command-center', icon: <Landmark size={19} /> },
           ]
         },
         {
-          category: 'Bansos & Desil',
+          category: 'Manajemen Platform',
           items: [
-            { name: 'Pengelolaan Bansos', path: '/dashboard/bansos', icon: <Gift size={19} /> },
-            { name: 'Desil & DTKS Mandiri', path: '/dashboard/desil', icon: <Layers size={19} /> },
-          ]
-        },
-        {
-          category: 'Integrasi & Layanan',
-          items: [
+            { name: 'Kelola Pengguna & Otoritas', path: '/dashboard/users', icon: <ShieldCheck size={19} /> },
             { name: 'Gerbang Pesan WhatsApp', path: '/dashboard/whatsapp', icon: <MessageSquare size={19} /> },
-            { name: 'Panduan Teknis & SOP', path: '/dashboard/panduan', icon: <BookOpen size={19} /> }
           ]
         }
       ];

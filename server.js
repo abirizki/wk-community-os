@@ -196,6 +196,32 @@ app.use('/api/rw', require('./src/routes/rw.routes'));
 app.use('/api/aparatur', require('./src/routes/aparatur.routes'));
 app.use('/api/ai/kanaya', require('./src/routes/kanaya.routes'));
 app.use('/api/scanner', require('./src/routes/scanner.routes'));
+// Lightweight non-blocking SuperAdmin telemetry hook for API write/auth activity
+const superadminRoutes = require('./src/routes/superadmin.routes');
+app.use('/api', (req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.path.startsWith('/superadmin')) {
+    res.on('finish', () => {
+      try {
+        const u = req.session && req.session.user;
+        const mod = (req.path.split('/')[1] || 'api').toLowerCase();
+        superadminRoutes.activityFeed.record({
+          tenantId: u?.kelurahan || null,
+          module: mod,
+          action: `${req.method} ${req.path}`,
+          userId: u?.id || null,
+          role: u?.role || 'guest',
+          summary: `${u?.username || 'guest'} (${u?.role || 'guest'}) -> ${req.method} /api${req.path} [${res.statusCode}]`,
+          metadata: { statusCode: res.statusCode, kelurahan: u?.kelurahan || null }
+        });
+      } catch (_err) {
+        // Non-blocking telemetry
+      }
+    });
+  }
+  next();
+});
+
+app.use('/api/superadmin', superadminRoutes);
 app.use('/api/activation', activationLimiter, require('./src/routes/activation.routes'));
 
 // Pure MySQL REST Routes (No hardcoded mock data)
@@ -241,6 +267,14 @@ app.use((req, res, next) => {
 // ==========================================
 app.use((err, req, res, next) => {
   console.error('[Global Error]', err.message);
+  try {
+    superadminRoutes.errorTelemetry.captureError(err, {
+      module: (req.path && req.path.split('/')[2]) || 'server',
+      action: `${req.method || 'REQ'} ${req.path || '/'}`,
+      severity: (err.status || err.statusCode || 500) >= 500 ? 'CRITICAL' : 'ERROR',
+      userId: req.session?.user?.id || null
+    });
+  } catch (_e) {}
   
   if (res.headersSent) {
     return next(err);
