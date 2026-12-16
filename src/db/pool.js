@@ -12,6 +12,8 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'wk_community_os',
   port: parseInt(process.env.DB_PORT, 10) || 3306,
+  charset: 'utf8mb4',
+  multipleStatements: false,
   waitForConnections: true,
   connectionLimit: 5,
   queueLimit: 0,
