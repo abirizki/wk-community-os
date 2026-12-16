@@ -7,6 +7,7 @@
 const express = require('express');
 const { requireAuth, requireRole } = require('../middleware/auth.middleware');
 const whatsappService = require('../services/whatsapp.service');
+const liveOpsService = require('../services/live_ops.service');
 
 const router = express.Router();
 
@@ -90,6 +91,59 @@ router.get('/logs', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Error fetching WhatsApp logs:', err);
     res.status(500).json({ success: false, message: 'Gagal memuat log WhatsApp' });
+  }
+});
+
+// POST /api/whatsapp/broadcast-kelurahan - Platform Broadcast khusus SuperAdmin (Onboarding / Maintenance / Pengumuman)
+router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const { recipients = [], message, event_type = 'PLATFORM_BROADCAST', kelurahan_label = 'Lintas Kelurahan' } = req.body || {};
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ success: false, message: 'Isi pesan broadcast wajib diisi.' });
+    }
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      return res.status(400).json({ success: false, message: 'Minimal 1 nomor penerima wajib diisi.' });
+    }
+
+    const batch = recipients.slice(0, 50);
+    const results = [];
+    let sent = 0;
+    let failed = 0;
+
+    for (const r of batch) {
+      try {
+        const resItem = await whatsappService.dispatchMessage({
+          phone: r.phone,
+          message: String(message),
+          nama: r.nama || r.kelurahan || 'Admin Kelurahan',
+          eventType: event_type
+        });
+        sent += 1;
+        results.push({ phone: r.phone, nama: r.nama || '', status: resItem.status || 'SENT' });
+      } catch (err) {
+        failed += 1;
+        results.push({ phone: r.phone, nama: r.nama || '', status: 'FAILED', error: err.message });
+      }
+    }
+
+    liveOpsService.emitEvent({
+      severity: failed > 0 ? 'WARN' : 'SUCCESS',
+      module: 'whatsapp_gateway',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      kelurahan: kelurahan_label,
+      action: 'PLATFORM_BROADCAST',
+      summary: `WA Broadcast (${event_type}) ke ${kelurahan_label}: ${sent} terkirim, ${failed} gagal`
+    });
+
+    return res.json({
+      success: true,
+      message: `Broadcast selesai: ${sent} terkirim, ${failed} gagal.`,
+      data: { total: batch.length, sent, failed, results }
+    });
+  } catch (err) {
+    console.error('Error broadcasting WhatsApp:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Gagal menjalankan broadcast WhatsApp.' });
   }
 });
 

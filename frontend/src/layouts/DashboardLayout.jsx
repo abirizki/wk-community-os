@@ -32,6 +32,8 @@ import {
   Store,
   BarChart3,
   TrendingUp,
+  Eye,
+  RotateCcw,
 } from 'lucide-react';
 import OfflineIndicator from '../components/OfflineIndicator';
 import PWAInstallPrompt from '../components/PWAInstallPrompt';
@@ -52,6 +54,9 @@ export default function DashboardLayout() {
 
   // Family Switcher Modal State
   const [familyModalOpen, setFamilyModalOpen] = useState(false);
+
+  // Global Sticky Tenant Inspector Banner State (SuperAdmin)
+  const [inspectedTenant, setInspectedTenant] = useState(null);
 
   const handleLogout = async () => {
     await logout();
@@ -357,6 +362,14 @@ export default function DashboardLayout() {
 
   // Bottom navigation khusus mobile per role (Mobile-First)
   const getMobileBottomNav = () => {
+    if (isSuperadmin) {
+      return [
+        { name: 'Control', path: '/dashboard', icon: <BarChart3 size={18} /> },
+        { name: 'Tenant', path: '/dashboard/command-center', icon: <Landmark size={18} /> },
+        { name: 'IAM', path: '/dashboard/users', icon: <ShieldCheck size={18} /> },
+        { name: 'WA Hub', path: '/dashboard/whatsapp', icon: <MessageSquare size={18} /> },
+      ];
+    }
     if (isWarga) {
       return [
         { name: 'Beranda', path: '/dashboard', icon: <Home size={18} /> },
@@ -434,6 +447,37 @@ export default function DashboardLayout() {
       setFamilyModalOpen(true);
     }
   }, [user?.needs_profile_selection]);
+
+  // Sinkronisasi Global Sticky Tenant Inspector Banner untuk SuperAdmin
+  useEffect(() => {
+    if (!isSuperadmin) return;
+    const fetchActiveTenant = async () => {
+      try {
+        const res = await api.get('/wilayah/active-tenant');
+        if (res?.is_explicit && res?.active_tenant) {
+          setInspectedTenant(res.active_tenant);
+        } else {
+          setInspectedTenant(null);
+        }
+      } catch (_e) {
+        // ignore
+      }
+    };
+    fetchActiveTenant();
+    const handler = () => fetchActiveTenant();
+    window.addEventListener('bw:tenant-changed', handler);
+    return () => window.removeEventListener('bw:tenant-changed', handler);
+  }, [isSuperadmin]);
+
+  const handleExitTenantInspector = async () => {
+    try {
+      await api.post('/wilayah/switch-tenant', { kode_kelurahan: null });
+      setInspectedTenant(null);
+      window.dispatchEvent(new CustomEvent('bw:tenant-changed'));
+    } catch (_e) {
+      // ignore
+    }
+  };
 
   const markAllRead = async () => {
     try {
@@ -782,8 +826,26 @@ export default function DashboardLayout() {
         {/* Offline & Sync Indicator Banner */}
         <OfflineIndicator />
 
+        {/* Global Sticky Tenant Inspector Banner (SuperAdmin) */}
+        {isSuperadmin && inspectedTenant && (
+          <div className="bg-indigo-600 text-white px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm z-20">
+            <div className="flex items-center gap-2">
+              <Eye size={14} className="shrink-0" />
+              <span>
+                Mode Inspeksi Tenant: <strong>Kelurahan {inspectedTenant.nama_kelurahan}</strong> (Kec. {inspectedTenant.nama_kecamatan} • {inspectedTenant.kode_kelurahan})
+              </span>
+            </div>
+            <button
+              onClick={handleExitTenantInspector}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer transition"
+            >
+              <RotateCcw size={12} /> Keluar Mode Inspeksi
+            </button>
+          </div>
+        )}
+
         {/* Main Content Outlet */}
-        <main className="flex-1 p-3.5 sm:p-4 lg:p-8 pb-28 lg:pb-8 overflow-y-auto">
+        <main className={`flex-1 ${isSuperadmin ? 'p-3 sm:p-4 lg:p-5 pb-24 lg:pb-5' : 'p-3.5 sm:p-4 lg:p-8 pb-28 lg:pb-8'} overflow-y-auto`}>
           <Outlet />
         </main>
 

@@ -197,8 +197,10 @@ router.post('/switch-tenant', requireAuth, async (req, res) => {
 
 // GET /api/wilayah/active-tenant - Ambil status tenant aktif di sesi
 router.get('/active-tenant', requireAuth, (req, res) => {
+  const isExplicit = Boolean(req.session.user.active_tenant);
   res.json({
     success: true,
+    is_explicit: isExplicit,
     active_tenant: req.session.user.active_tenant || {
       kode_kecamatan: req.session.user.kode_kecamatan || '32.72.03',
       kode_kelurahan: req.session.user.kode_kelurahan || '32.72.03.1004',

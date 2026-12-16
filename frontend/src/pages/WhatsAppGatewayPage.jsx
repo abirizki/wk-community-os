@@ -21,8 +21,17 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import SuperAdminWhatsAppHub from './superadmin/SuperAdminWhatsAppHub';
 
 export default function WhatsAppGatewayPage() {
+  const { user } = useAuth();
+  if (user?.role === 'superadmin') {
+    return <SuperAdminWhatsAppHub />;
+  }
+  return <RoleWhatsAppGatewayPage />;
+}
+
+function RoleWhatsAppGatewayPage() {
   const { user } = useAuth();
   const [gatewayStatus, setGatewayStatus] = useState({
     provider: 'SIMULATOR',

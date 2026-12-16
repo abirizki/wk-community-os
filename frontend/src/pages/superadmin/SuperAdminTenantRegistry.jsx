@@ -91,6 +91,7 @@ export default function SuperAdminTenantRegistry() {
   const handleInspectTenant = async (kodeKelurahan) => {
     try {
       const res = await api.post('/wilayah/switch-tenant', { kode_kelurahan: kodeKelurahan });
+      window.dispatchEvent(new CustomEvent('bw:tenant-changed'));
       showToast('success', res.message || 'Perspektif tenant diperbarui.');
       loadRegistry();
     } catch (err) {
