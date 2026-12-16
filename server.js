@@ -196,29 +196,51 @@ app.use('/api/rw', require('./src/routes/rw.routes'));
 app.use('/api/aparatur', require('./src/routes/aparatur.routes'));
 app.use('/api/ai/kanaya', require('./src/routes/kanaya.routes'));
 app.use('/api/scanner', require('./src/routes/scanner.routes'));
-// Lightweight non-blocking SuperAdmin telemetry hook for API write/auth activity
+// Lightweight non-blocking SuperAdmin telemetry, APM & Maintenance Mode hook
 const superadminRoutes = require('./src/routes/superadmin.routes');
+const liveOpsService = require('./src/services/live_ops.service');
 app.use('/api', (req, res, next) => {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.path.startsWith('/superadmin')) {
-    res.on('finish', () => {
-      try {
-        const u = req.session && req.session.user;
-        const mod = (req.path.split('/')[1] || 'api').toLowerCase();
-        superadminRoutes.activityFeed.record({
-          tenantId: u?.kelurahan || null,
-          module: mod,
-          action: `${req.method} ${req.path}`,
-          userId: u?.id || null,
-          role: u?.role || 'guest',
-          summary: `${u?.username || 'guest'} (${u?.role || 'guest'}) -> ${req.method} /api${req.path} [${res.statusCode}]`,
-          metadata: { statusCode: res.statusCode, kelurahan: u?.kelurahan || null }
-        });
-      } catch (_err) {
-        // Non-blocking telemetry
-      }
+  const startMs = Date.now();
+  const u = req.session && req.session.user;
+
+  // Enforce Maintenance Mode (exempt auth, superadmin, and superadmin users)
+  const isExempt = req.path.startsWith('/auth') || req.path.startsWith('/superadmin') || u?.role === 'superadmin';
+  if (!isExempt && liveOpsService.isMaintenanceBlocked(u?.kelurahan)) {
+    return res.status(503).json({
+      success: false,
+      maintenance: true,
+      message: liveOpsService.getMaintenanceState().message
     });
   }
-  next();
+
+  res.on('finish', () => {
+    try {
+      const latencyMs = Date.now() - startMs;
+      const actor = req.session && req.session.user;
+      liveOpsService.recordHttpRequest({
+        method: req.method,
+        path: req.path,
+        statusCode: res.statusCode,
+        latencyMs,
+        user: actor
+      });
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.path.startsWith('/superadmin')) {
+        const mod = (req.path.split('/')[1] || 'api').toLowerCase();
+        superadminRoutes.activityFeed.record({
+          tenantId: actor?.kelurahan || null,
+          module: mod,
+          action: `${req.method} ${req.path}`,
+          userId: actor?.id || null,
+          role: actor?.role || 'guest',
+          summary: `${actor?.username || 'guest'} (${actor?.role || 'guest'}) -> ${req.method} /api${req.path} [${res.statusCode}]`,
+          metadata: { statusCode: res.statusCode, latencyMs, kelurahan: actor?.kelurahan || null }
+        });
+      }
+    } catch (_err) {
+      // Non-blocking telemetry
+    }
+  });
+  return next();
 });
 
 app.use('/api/superadmin', superadminRoutes);

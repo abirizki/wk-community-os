@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../../utils/api';
 import {
   Activity,
   AlertTriangle,
   BarChart3,
   CheckCircle2,
+  Clock,
   Cpu,
   Database,
   FileCheck2,
@@ -13,12 +14,18 @@ import {
   HeartPulse,
   LogOut,
   MapPin,
+  Pause,
+  Play,
+  Power,
   Radio,
   RefreshCw,
   Server,
   ShieldAlert,
+  Terminal,
+  Trash2,
   Users,
-  Wallet
+  Wallet,
+  Zap
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -91,6 +98,18 @@ export default function DashboardSuperAdmin() {
   const [rw, setRw] = useState('ALL');
   const [rt, setRt] = useState('ALL');
 
+  // Live Operations (SSE + APM + SLA Watchdog + Incident Controls)
+  const [liveOps, setLiveOps] = useState(null);
+  const [liveEvents, setLiveEvents] = useState([]);
+  const [sseConnected, setSseConnected] = useState(false);
+  const [streamPaused, setStreamPaused] = useState(false);
+  const [severityFilter, setSeverityFilter] = useState('ALL');
+  const [maintTargetKel, setMaintTargetKel] = useState('Kebonjati');
+  const [probeResult, setProbeResult] = useState(null);
+  const [opsBusy, setOpsBusy] = useState(false);
+  const streamPausedRef = useRef(false);
+  streamPausedRef.current = streamPaused;
+
   const fetchOverview = useCallback(async () => {
     try {
       setLoadingOverview(true);
@@ -116,6 +135,20 @@ export default function DashboardSuperAdmin() {
     }
   }, [kecamatan, kelurahan, rw, rt]);
 
+  const fetchLiveOpsSnapshot = useCallback(async () => {
+    try {
+      const res = await api.get('/superadmin/live-ops/snapshot');
+      if (res.success && res.data) {
+        setLiveOps(res.data);
+        if (!streamPausedRef.current) {
+          setLiveEvents(res.data.recentEvents || []);
+        }
+      }
+    } catch (_err) {
+      // Silent fallback error
+    }
+  }, []);
+
   useEffect(() => {
     fetchOverview();
   }, [fetchOverview]);
@@ -123,6 +156,109 @@ export default function DashboardSuperAdmin() {
   useEffect(() => {
     fetchAnalytics();
   }, [fetchAnalytics]);
+
+  // Connect SSE when Live Ops tab is active (with automatic fallback polling)
+  useEffect(() => {
+    if (activeTab !== 'liveops') {
+      setSseConnected(false);
+      return undefined;
+    }
+
+    fetchLiveOpsSnapshot();
+    let es = null;
+    let fallbackTimer = null;
+
+    if (typeof EventSource !== 'undefined') {
+      es = new EventSource('/api/superadmin/live-stream', { withCredentials: true });
+      es.onopen = () => setSseConnected(true);
+      es.addEventListener('init', (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          setSseConnected(true);
+          setLiveOps((prev) => ({ ...(prev || {}), ...data }));
+          if (!streamPausedRef.current && Array.isArray(data.recentEvents)) {
+            setLiveEvents(data.recentEvents);
+          }
+        } catch (_e) {}
+      });
+      es.addEventListener('heartbeat', (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          setLiveOps((prev) => ({ ...(prev || {}), ...data }));
+        } catch (_e) {}
+      });
+      es.addEventListener('maintenance', (ev) => {
+        try {
+          const maint = JSON.parse(ev.data);
+          setLiveOps((prev) => ({ ...(prev || {}), maintenance: maint }));
+        } catch (_e) {}
+      });
+      es.addEventListener('event', (ev) => {
+        if (streamPausedRef.current) return;
+        try {
+          const entry = JSON.parse(ev.data);
+          setLiveEvents((prev) => [entry, ...prev].slice(0, 100));
+        } catch (_e) {}
+      });
+      es.onerror = () => {
+        setSseConnected(false);
+      };
+    }
+
+    fallbackTimer = setInterval(() => {
+      fetchLiveOpsSnapshot();
+    }, 15000);
+
+    return () => {
+      if (es) es.close();
+      if (fallbackTimer) clearInterval(fallbackTimer);
+    };
+  }, [activeTab, fetchLiveOpsSnapshot]);
+
+  const handleToggleMaintenance = async (scope, enabled) => {
+    try {
+      setOpsBusy(true);
+      const res = await api.post('/superadmin/live-ops/maintenance', {
+        scope,
+        targetKelurahan: scope === 'kelurahan' ? maintTargetKel : null,
+        enabled
+      });
+      if (res.success) {
+        setLiveOps((prev) => ({ ...(prev || {}), maintenance: res.data }));
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal mengubah mode maintenance.');
+    } finally {
+      setOpsBusy(false);
+    }
+  };
+
+  const handleLiveProbe = async () => {
+    try {
+      setOpsBusy(true);
+      const res = await api.post('/superadmin/live-ops/probe', {});
+      if (res.success) {
+        setProbeResult(res.data);
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal menjalankan Live Health Probe.');
+    } finally {
+      setOpsBusy(false);
+    }
+  };
+
+  const handleCleanupSessions = async () => {
+    try {
+      setOpsBusy(true);
+      await api.post('/superadmin/live-ops/cleanup-sessions', {});
+      fetchOverview();
+      fetchLiveOpsSnapshot();
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal membersihkan sesi kedaluwarsa.');
+    } finally {
+      setOpsBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
@@ -216,6 +352,16 @@ export default function DashboardSuperAdmin() {
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
             {[
               { id: 'visualisasi', label: 'Visualisasi', icon: <BarChart3 size={13} /> },
+              {
+                id: 'liveops',
+                label: 'Live Ops',
+                icon: (
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                )
+              },
               { id: 'server', label: 'Server', icon: <Cpu size={13} /> },
               { id: 'online', label: `Online (${overview?.onlineUsers?.onlineCount ?? 0})`, icon: <Users size={13} /> },
               { id: 'errors', label: `Error (${overview?.errorSummary?.openBugs ?? 0})`, icon: <AlertTriangle size={13} /> }
@@ -653,6 +799,267 @@ export default function DashboardSuperAdmin() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB LIVE OPS: REAL-TIME SSE STREAM, APM, SLA WATCHDOG & INCIDENT CONTROLS */}
+      {activeTab === 'liveops' && (
+        <div className="space-y-3">
+          {/* 4 Live APM & SLA KPI Cards */}
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
+              <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                <span>Throughput (RPM)</span>
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold ${sseConnected ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  <Radio size={11} className={sseConnected ? 'animate-pulse' : ''} />
+                  {sseConnected ? 'SSE LIVE' : 'POLLING'}
+                </span>
+              </div>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-lg font-bold tabular-nums text-slate-900">{liveOps?.apm?.rpm ?? 0} req/mnt</span>
+                <span className="text-[10px] text-slate-500">15m: {liveOps?.apm?.totalRequests15m ?? 0}</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
+              <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                <span>API Latency (Avg / P95)</span>
+                <Zap size={13} className="text-sky-600" />
+              </div>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-lg font-bold tabular-nums text-slate-900">{liveOps?.apm?.avgLatencyMs ?? 0} ms</span>
+                <span className="text-[10px] text-slate-500">P95: {liveOps?.apm?.p95LatencyMs ?? 0} ms</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
+              <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                <span>Error Rate (5xx / 4xx)</span>
+                <AlertTriangle size={13} className={(liveOps?.apm?.count5xx ?? 0) > 0 ? 'text-rose-600' : 'text-emerald-600'} />
+              </div>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className={`text-lg font-bold tabular-nums ${(liveOps?.apm?.count5xx ?? 0) > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  {liveOps?.apm?.errorRate5xx ?? 0}%
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  5xx: {liveOps?.apm?.count5xx ?? 0} • 4xx: {liveOps?.apm?.count4xx ?? 0}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
+              <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                <span>SLA Breach & DB Pool</span>
+                <Clock size={13} className={(liveOps?.slaWatchdog?.totalBreaches ?? 0) > 0 ? 'text-amber-600' : 'text-sky-600'} />
+              </div>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-lg font-bold tabular-nums text-slate-900">
+                  {liveOps?.slaWatchdog?.totalBreaches ?? 0} macet
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  Pool: {liveOps?.dbPool?.allConnections ?? 0}/{liveOps?.dbPool?.connectionLimit ?? 5}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 12-Col Bento: Live Operations Console (Left 7) + Watchdog & Controls (Right 5) */}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            {/* Live Operations Event Console */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs lg:col-span-7">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Terminal size={14} className="text-sky-600" />
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                    Live Operations Console
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={severityFilter}
+                    onChange={(e) => setSeverityFilter(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 focus:outline-none"
+                  >
+                    <option value="ALL">Semua Level</option>
+                    <option value="SUCCESS">SUCCESS</option>
+                    <option value="INFO">INFO</option>
+                    <option value="WARN">WARN</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setStreamPaused((p) => !p)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                      streamPaused
+                        ? 'border-amber-200 bg-amber-50 text-amber-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {streamPaused ? <Play size={11} /> : <Pause size={11} />}
+                    {streamPaused ? 'Lanjutkan' : 'Jeda'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1 font-mono text-[11px]">
+                {liveEvents.filter((e) => severityFilter === 'ALL' || e.severity === severityFilter).length === 0 ? (
+                  <p className="py-12 text-center font-sans text-xs text-slate-400">
+                    Menunggu event transaksi / aktivitas web BumiWarga secara real-time...
+                  </p>
+                ) : (
+                  liveEvents
+                    .filter((e) => severityFilter === 'ALL' || e.severity === severityFilter)
+                    .map((ev) => {
+                      const badge =
+                        ev.severity === 'CRITICAL'
+                          ? 'bg-rose-100 text-rose-700'
+                          : ev.severity === 'WARN'
+                            ? 'bg-amber-100 text-amber-700'
+                            : ev.severity === 'SUCCESS'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-sky-100 text-sky-700';
+                      return (
+                        <div key={ev.id} className="flex items-start justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${badge}`}>{ev.severity}</span>
+                              <span className="font-semibold text-slate-700">[{ev.module}]</span>
+                              <span className="text-[10px] text-sky-700">{ev.kelurahan}</span>
+                            </div>
+                            <p className="mt-0.5 truncate text-slate-700" title={ev.summary}>{ev.summary}</p>
+                          </div>
+                          <span className="shrink-0 text-[10px] tabular-nums text-slate-400">
+                            {new Date(ev.timestamp).toLocaleTimeString('id-ID')}
+                          </span>
+                        </div>
+                      );
+                    })
+                )}
+              </div>
+            </div>
+
+            {/* Right Panel: Incident Controls & SLA Watchdog */}
+            <div className="flex flex-col gap-3 lg:col-span-5">
+              {/* 1-Click Incident Controls */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-slate-700">
+                  Kontrol Darurat & Maintenance Mode
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                    <div>
+                      <p className="font-semibold text-slate-800">Maintenance Global</p>
+                      <p className="text-[10px] text-slate-500">Hentikan sementara akses non-superadmin</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={opsBusy}
+                      onClick={() => handleToggleMaintenance('global', !liveOps?.maintenance?.global)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold text-white transition ${
+                        liveOps?.maintenance?.global ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-700 hover:bg-slate-800'
+                      }`}
+                    >
+                      <Power size={11} />
+                      {liveOps?.maintenance?.global ? 'AKTIF' : 'NONAKTIF'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                    <select
+                      value={maintTargetKel}
+                      onChange={(e) => setMaintTargetKel(e.target.value)}
+                      className="flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-800"
+                    >
+                      {(filters?.kelurahanList || [{ nama_kelurahan: 'Kebonjati' }, { nama_kelurahan: 'Cikole' }]).map((k) => (
+                        <option key={k.nama_kelurahan} value={k.nama_kelurahan}>
+                          Kel. {k.nama_kelurahan}
+                        </option>
+                      ))}
+                    </select>
+                    {(() => {
+                      const isKelMaint = (liveOps?.maintenance?.kelurahan || []).includes(maintTargetKel.toLowerCase());
+                      return (
+                        <button
+                          type="button"
+                          disabled={opsBusy}
+                          onClick={() => handleToggleMaintenance('kelurahan', !isKelMaint)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold text-white ${
+                            isKelMaint ? 'bg-amber-600 hover:bg-amber-700' : 'bg-sky-600 hover:bg-sky-700'
+                          }`}
+                        >
+                          {isKelMaint ? 'Buka Kembali' : 'Kunci Kelurahan'}
+                        </button>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={opsBusy}
+                      onClick={handleLiveProbe}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
+                    >
+                      <Zap size={12} /> Live Health Probe
+                    </button>
+                    <button
+                      type="button"
+                      disabled={opsBusy}
+                      onClick={handleCleanupSessions}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Trash2 size={12} /> Bersihkan Sesi
+                    </button>
+                  </div>
+
+                  {probeResult && (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] text-emerald-800">
+                      Probe OK • MySQL: <strong>{probeResult.dbOk ? `${probeResult.dbLatencyMs}ms` : 'DOWN'}</strong> • RAM: <strong>{probeResult.systemHealth?.memory?.hostUsedPercent}%</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* SLA Watchdog Compact List */}
+              <div className="flex-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                    SLA Watchdog (Antrian &gt; 24 Jam)
+                  </h3>
+                  <span className="text-[10px] font-semibold text-amber-600">
+                    {liveOps?.slaWatchdog?.overdueDocumentsCount ?? 0} Surat • {liveOps?.slaWatchdog?.overdueComplaintsCount ?? 0} Aduan
+                  </span>
+                </div>
+                <div className="max-h-[145px] space-y-1.5 overflow-y-auto pr-1 text-[11px]">
+                  {(liveOps?.slaWatchdog?.overdueDocuments || []).length === 0 && (liveOps?.slaWatchdog?.overdueComplaints || []).length === 0 ? (
+                    <p className="py-5 text-center text-emerald-600">
+                      <CheckCircle2 size={16} className="mx-auto mb-1" />
+                      Semua antrian surat & aduan dalam batas SLA normal.
+                    </p>
+                  ) : (
+                    <>
+                      {(liveOps?.slaWatchdog?.overdueDocuments || []).map((d) => (
+                        <div key={`doc-${d.id}`} className="flex items-center justify-between rounded-lg border border-amber-100 bg-amber-50/70 px-2.5 py-1.5">
+                          <span className="truncate font-medium text-slate-800">
+                            [SURAT] {d.jenis_surat} ({d.kelurahan})
+                          </span>
+                          <span className="shrink-0 font-bold text-amber-700">{d.hours_waiting}j</span>
+                        </div>
+                      ))}
+                      {(liveOps?.slaWatchdog?.overdueComplaints || []).map((c) => (
+                        <div key={`cmp-${c.id}`} className="flex items-center justify-between rounded-lg border border-rose-100 bg-rose-50/70 px-2.5 py-1.5">
+                          <span className="truncate font-medium text-slate-800">
+                            [ADUAN] {c.judul} ({c.kelurahan})
+                          </span>
+                          <span className="shrink-0 font-bold text-rose-700">{c.hours_waiting}j</span>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

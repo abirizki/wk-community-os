@@ -17,6 +17,7 @@ const wilayahRepository = require('../repositories/wilayah.repository');
 const { RuntimeMetricsAdapter } = require('../../packages/System/src/Telemetry/RuntimeMetricsAdapter');
 const { LiveActivityFeedService } = require('../../packages/System/src/Telemetry/LiveActivityFeedService');
 const { ErrorTelemetryService } = require('../../packages/System/src/Telemetry/ErrorTelemetryService');
+const liveOpsService = require('../services/live_ops.service');
 
 const router = express.Router();
 
@@ -456,6 +457,213 @@ router.post('/errors/status', requireAuth, requireRole('superadmin'), (req, res)
   return res.json({ success: true, data: updated });
 });
 
+// ==========================================
+// LIVE OPERATIONS CENTER (SSE, APM, SLA WATCHDOG, MAINTENANCE)
+// ==========================================
+async function getSlaWatchdog() {
+  const [overdueDocs, overdueComplaints] = await Promise.all([
+    safeQuery(
+      `SELECT d.id, d.nomor_registrasi, d.jenis_surat, d.status, d.approval_step,
+              COALESCE(w.kelurahan, 'Kebonjati') AS kelurahan,
+              TIMESTAMPDIFF(HOUR, d.created_at, NOW()) AS hours_waiting
+       FROM dokumen_request d
+       LEFT JOIN warga w ON d.nik_pemohon = w.nik
+       WHERE d.status NOT IN ('COMPLETED', 'ISSUED', 'SELESAI', 'DISETUJUI', 'APPROVED_KELURAHAN', 'REJECTED', 'DITOLAK', 'CANCELLED', 'REVOKED')
+         AND d.created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)
+       ORDER BY d.created_at ASC
+       LIMIT 15`,
+      [],
+      []
+    ),
+    safeQuery(
+      `SELECT p.id, p.judul, p.kategori, p.status,
+              COALESCE(w.kelurahan, 'Kebonjati') AS kelurahan,
+              TIMESTAMPDIFF(HOUR, p.created_at, NOW()) AS hours_waiting
+       FROM pengaduan p
+       LEFT JOIN warga w ON p.nik_pelapor = w.nik
+       WHERE p.status NOT IN ('RESOLVED', 'CLOSED', 'SELESAI')
+         AND p.created_at < DATE_SUB(NOW(), INTERVAL 48 HOUR)
+       ORDER BY p.created_at ASC
+       LIMIT 15`,
+      [],
+      []
+    )
+  ]);
+
+  return {
+    overdueDocumentsCount: overdueDocs.length,
+    overdueComplaintsCount: overdueComplaints.length,
+    totalBreaches: overdueDocs.length + overdueComplaints.length,
+    overdueDocuments: overdueDocs,
+    overdueComplaints
+  };
+}
+
+function getPoolStats() {
+  try {
+    const internal = pool && pool.pool;
+    return {
+      connectionLimit: internal?.config?.connectionLimit || 5,
+      allConnections: internal?._allConnections?.length || 0,
+      freeConnections: internal?._freeConnections?.length || 0,
+      queuedRequests: internal?._connectionQueue?.length || 0
+    };
+  } catch (_err) {
+    return { connectionLimit: 5, allConnections: 0, freeConnections: 0, queuedRequests: 0 };
+  }
+}
+
+// GET /api/superadmin/live-ops/snapshot - Snapshot Live Operations (APM, Watchdog, Maintenance, Events)
+router.get('/live-ops/snapshot', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const [onlineUsers, slaWatchdog] = await Promise.all([
+      getLiveOnlineSessions(),
+      getSlaWatchdog()
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        timestamp: new Date().toISOString(),
+        systemHealth: runtimeMetrics.collectSnapshot(),
+        apm: liveOpsService.getApmSummary(),
+        dbPool: getPoolStats(),
+        onlineCount: onlineUsers.onlineCount,
+        maintenance: liveOpsService.getMaintenanceState(),
+        slaWatchdog,
+        recentEvents: liveOpsService.getRecentEvents(80)
+      }
+    });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'live-ops-snapshot', severity: 'ERROR' });
+    res.status(500).json({ success: false, message: 'Gagal memuat snapshot Live Operations.' });
+  }
+});
+
+// GET /api/superadmin/live-stream - Server-Sent Events (SSE) Real-Time Stream
+router.get('/live-stream', requireAuth, requireRole('superadmin'), async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // Disable Nginx/Hostinger proxy buffering
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+
+  liveOpsService.addSseClient(res);
+
+  const sendFrame = (eventName, payload) => {
+    try {
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch (_err) {
+      liveOpsService.removeSseClient(res);
+    }
+  };
+
+  // Initial sync frame
+  const initialHealth = runtimeMetrics.collectSnapshot();
+  sendFrame('init', {
+    timestamp: new Date().toISOString(),
+    systemHealth: initialHealth,
+    apm: liveOpsService.getApmSummary(),
+    dbPool: getPoolStats(),
+    maintenance: liveOpsService.getMaintenanceState(),
+    recentEvents: liveOpsService.getRecentEvents(60)
+  });
+
+  // Periodic lightweight 5-second heartbeat
+  const timer = setInterval(async () => {
+    try {
+      const online = await getLiveOnlineSessions();
+      sendFrame('heartbeat', {
+        timestamp: new Date().toISOString(),
+        systemHealth: runtimeMetrics.collectSnapshot(),
+        apm: liveOpsService.getApmSummary(),
+        dbPool: getPoolStats(),
+        onlineCount: online.onlineCount,
+        maintenance: liveOpsService.getMaintenanceState()
+      });
+    } catch (_err) {
+      // Keep SSE stream resilient
+    }
+  }, 5000);
+
+  req.on('close', () => {
+    clearInterval(timer);
+    liveOpsService.removeSseClient(res);
+  });
+});
+
+// POST /api/superadmin/live-ops/maintenance - Toggle Global or Per-Kelurahan Maintenance Mode
+router.post('/live-ops/maintenance', requireAuth, requireRole('superadmin'), (req, res) => {
+  const { scope = 'global', targetKelurahan = null, enabled = false, message = null } = req.body || {};
+  const state = liveOpsService.setMaintenance({
+    scope,
+    targetKelurahan,
+    enabled: Boolean(enabled),
+    message,
+    actor: req.session.user?.username || 'superadmin'
+  });
+  return res.json({ success: true, data: state });
+});
+
+// POST /api/superadmin/live-ops/cleanup-sessions - Hapus sesi kedaluwarsa di MySQL
+router.post('/live-ops/cleanup-sessions', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const [result] = await pool.query('DELETE FROM sessions WHERE expires <= ?', [nowSec]);
+    const deleted = Number(result?.affectedRows || 0);
+    liveOpsService.emitEvent({
+      severity: 'SUCCESS',
+      module: 'sessions',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      action: 'CLEANUP_SESSIONS',
+      summary: `Pembersihan sesi kedaluwarsa selesai (${deleted} sesi dihapus)`
+    });
+    return res.json({ success: true, data: { deleted } });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'cleanup-sessions', severity: 'ERROR' });
+    return res.status(500).json({ success: false, message: 'Gagal membersihkan sesi kedaluwarsa.' });
+  }
+});
+
+// POST /api/superadmin/live-ops/probe - Live Health Probe (MySQL Latency + Server Snapshot)
+router.post('/live-ops/probe', requireAuth, requireRole('superadmin'), async (req, res) => {
+  const t0 = Date.now();
+  let dbOk = false;
+  let dbLatencyMs = 0;
+  try {
+    await pool.query('SELECT 1 AS ok');
+    dbOk = true;
+    dbLatencyMs = Date.now() - t0;
+  } catch (_err) {
+    dbOk = false;
+    dbLatencyMs = Date.now() - t0;
+  }
+  const snapshot = runtimeMetrics.collectSnapshot();
+  liveOpsService.emitEvent({
+    severity: dbOk ? 'INFO' : 'CRITICAL',
+    module: 'health_probe',
+    actor: req.session.user?.username || 'superadmin',
+    role: 'superadmin',
+    action: 'LIVE_PROBE',
+    latencyMs: dbLatencyMs,
+    summary: `Live Health Probe: MySQL ${dbOk ? 'OK' : 'DOWN'} (${dbLatencyMs}ms) • RAM ${snapshot.memory.hostUsedPercent}% • Disk ${snapshot.disk.diskUsedPercent}%`
+  });
+  return res.json({
+    success: true,
+    data: {
+      dbOk,
+      dbLatencyMs,
+      dbPool: getPoolStats(),
+      systemHealth: snapshot,
+      probedAt: new Date().toISOString()
+    }
+  });
+});
+
 module.exports = router;
 module.exports.activityFeed = activityFeed;
 module.exports.errorTelemetry = errorTelemetry;
+module.exports.liveOpsService = liveOpsService;
