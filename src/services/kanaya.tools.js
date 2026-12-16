@@ -137,11 +137,11 @@ async function getSuperAdminLiveOps(context) {
       uptimeSeconds: health.uptimeSeconds ?? null
     },
     apm: {
-      rpm: apm.rpm,
-      avgLatencyMs: apm.avgLatencyMs,
-      p95LatencyMs: apm.p95LatencyMs,
-      error5xxRate: apm.error5xxRate,
-      error4xxRate: apm.error4xxRate
+      rpm: apm.rpm ?? 0,
+      avgLatencyMs: apm.avgLatencyMs ?? 0,
+      p95LatencyMs: apm.p95LatencyMs ?? 0,
+      error5xxRate: apm.errorRate5xx ?? apm.error5xxRate ?? 0,
+      error4xxRate: apm.errorRate4xx ?? apm.error4xxRate ?? 0
     },
     onlineSessions: sessRes.ok ? Number(sessRes.rows[0]?.cnt || 0) : null,
     slaOverdue: {

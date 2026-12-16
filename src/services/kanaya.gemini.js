@@ -22,12 +22,28 @@ function detectKeyType() {
   return 'ai-studio';
 }
 
-function buildEndpoints(apiKey, model) {
-  const encModel = encodeURIComponent(model);
-  const vertexExpress = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encModel}:generateContent`;
-  const aiStudio = `https://generativelanguage.googleapis.com/v1beta/models/${encModel}:generateContent`;
-  // AQ.* keys route to Vertex AI Express Mode first; AIza* keys route to AI Studio first
-  return apiKey.startsWith('AQ.') ? [vertexExpress, aiStudio] : [aiStudio, vertexExpress];
+function buildCandidateTargets(apiKey, primaryModel) {
+  const models = Array.from(new Set([primaryModel, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(Boolean)));
+  const targets = [];
+
+  if (apiKey.startsWith('AQ.')) {
+    for (const m of models) {
+      const enc = encodeURIComponent(m);
+      targets.push({ label: `vertex-v1/${m}`, model: m, url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${enc}:generateContent` });
+      targets.push({ label: `vertex-v1beta1/${m}`, model: m, url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${enc}:generateContent` });
+    }
+    const encPrimary = encodeURIComponent(models[0]);
+    targets.push({ label: `aistudio-v1beta/${models[0]}`, model: models[0], url: `https://generativelanguage.googleapis.com/v1beta/models/${encPrimary}:generateContent` });
+  } else {
+    for (const m of models) {
+      const enc = encodeURIComponent(m);
+      targets.push({ label: `aistudio-v1beta/${m}`, model: m, url: `https://generativelanguage.googleapis.com/v1beta/models/${enc}:generateContent` });
+    }
+    const encPrimary = encodeURIComponent(models[0]);
+    targets.push({ label: `vertex-v1/${models[0]}`, model: models[0], url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encPrimary}:generateContent` });
+  }
+
+  return targets;
 }
 
 function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) {
@@ -63,8 +79,8 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
   }
 
   const apiKey = String(process.env.GEMINI_API_KEY).trim();
-  const model = String(process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  const endpoints = buildEndpoints(apiKey, model);
+  const primaryModel = String(process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const targets = buildCandidateTargets(apiKey, primaryModel);
 
   // Convert sanitized conversation history (last 8 turns) into Gemini contents
   const contents = [];
@@ -92,10 +108,10 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
     }
   };
 
-  let lastReason = 'NETWORK_ERROR';
-  for (const endpoint of endpoints) {
+  const attempts = [];
+  for (const target of targets) {
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(target.url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -111,7 +127,15 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
         return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
       }
       if (!response.ok) {
-        lastReason = `HTTP_${response.status}`;
+        let shortMsg = '';
+        try {
+          const errJson = await response.json();
+          shortMsg = errJson?.error?.message ? `:${String(errJson.error.message).slice(0, 60)}` : '';
+        } catch (_e) {
+          // ignore non-json error body
+        }
+        attempts.push(`${target.label}=${response.status}${shortMsg}`);
+        // If 401/403 on first vertex endpoint, still allow trying next distinct host once
         continue;
       }
 
@@ -124,17 +148,17 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
       if (text) {
         return {
           usedGemini: true,
-          model,
+          model: target.model,
           reply: text
         };
       }
-      lastReason = 'EMPTY_RESPONSE';
+      attempts.push(`${target.label}=EMPTY`);
     } catch (err) {
-      lastReason = err.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR';
+      attempts.push(`${target.label}=${err.name === 'TimeoutError' ? 'TIMEOUT' : 'NET_ERR'}`);
     }
   }
 
-  return { usedGemini: false, reason: lastReason };
+  return { usedGemini: false, reason: attempts.slice(0, 3).join(' | ') || 'UNKNOWN_ERROR' };
 }
 
 module.exports = {
