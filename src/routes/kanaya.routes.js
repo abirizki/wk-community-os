@@ -8,7 +8,7 @@ const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const kanayaService = require('../services/kanaya.service');
-const { isGeminiConfigured } = require('../services/kanaya.gemini');
+const { isGeminiConfigured, detectKeyType } = require('../services/kanaya.gemini');
 const { BUMI_WARGA_SOP_REGISTRY } = require('../services/kanaya.sop');
 const { requireAuth } = require('../middleware/auth.middleware');
 
@@ -19,6 +19,7 @@ router.get('/status', requireAuth, (req, res) => {
     success: true,
     data: {
       gemini_configured: configured,
+      key_type: detectKeyType(),
       model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
       mode: configured ? 'hybrid-gemini-grounded' : 'deterministic-grounded'
     }

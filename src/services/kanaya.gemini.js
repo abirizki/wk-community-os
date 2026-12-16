@@ -15,6 +15,21 @@ function isGeminiConfigured() {
   return key.length >= 20 && !key.toLowerCase().includes('your_gemini_api_key');
 }
 
+function detectKeyType() {
+  const key = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!isGeminiConfigured()) return 'none';
+  if (key.startsWith('AQ.')) return 'vertex-express';
+  return 'ai-studio';
+}
+
+function buildEndpoints(apiKey, model) {
+  const encModel = encodeURIComponent(model);
+  const vertexExpress = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encModel}:generateContent`;
+  const aiStudio = `https://generativelanguage.googleapis.com/v1beta/models/${encModel}:generateContent`;
+  // AQ.* keys route to Vertex AI Express Mode first; AIza* keys route to AI Studio first
+  return apiKey.startsWith('AQ.') ? [vertexExpress, aiStudio] : [aiStudio, vertexExpress];
+}
+
 function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) {
   return [
     'Anda adalah **Kanaya**, Asisten AI resmi aplikasi pemerintahan digital **BumiWarga**.',
@@ -49,7 +64,7 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
 
   const apiKey = String(process.env.GEMINI_API_KEY).trim();
   const model = String(process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoints = buildEndpoints(apiKey, model);
 
   // Convert sanitized conversation history (last 8 turns) into Gemini contents
   const contents = [];
@@ -66,7 +81,7 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
   });
 
   const payload = {
-    system_instruction: {
+    systemInstruction: {
       parts: [{ text: buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) }]
     },
     contents,
@@ -77,47 +92,53 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
     }
   };
 
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-        ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        : undefined
-    });
+  let lastReason = 'NETWORK_ERROR';
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+          ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+          : undefined
+      });
 
-    if (response.status === 429) {
-      return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
+      if (response.status === 429) {
+        return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
+      }
+      if (!response.ok) {
+        lastReason = `HTTP_${response.status}`;
+        continue;
+      }
+
+      const json = await response.json();
+      const text = json?.candidates?.[0]?.content?.parts
+        ?.map(p => p.text || '')
+        .join('')
+        .trim();
+
+      if (text) {
+        return {
+          usedGemini: true,
+          model,
+          reply: text
+        };
+      }
+      lastReason = 'EMPTY_RESPONSE';
+    } catch (err) {
+      lastReason = err.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR';
     }
-    if (!response.ok) {
-      return { usedGemini: false, reason: `HTTP_${response.status}` };
-    }
-
-    const json = await response.json();
-    const text = json?.candidates?.[0]?.content?.parts
-      ?.map(p => p.text || '')
-      .join('')
-      .trim();
-
-    if (!text) {
-      return { usedGemini: false, reason: 'EMPTY_RESPONSE' };
-    }
-
-    return {
-      usedGemini: true,
-      model,
-      reply: text
-    };
-  } catch (err) {
-    return {
-      usedGemini: false,
-      reason: err.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR'
-    };
   }
+
+  return { usedGemini: false, reason: lastReason };
 }
 
 module.exports = {
   isGeminiConfigured,
+  detectKeyType,
   generateGroundedReply
 };
