@@ -4,9 +4,18 @@
  * Bumi Warga - Jabar Pintar Digital
  */
 
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const userRepository = require('../repositories/user.repository');
 const { ROLE_HIERARCHY } = require('../middleware/auth.middleware');
+
+function generateTemporaryPassword(prefix = 'BW') {
+  const cleanPrefix = String(prefix || 'BW').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) || 'BW';
+  const digits = String(crypto.randomInt(1000, 9999));
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
+  const suffix = chars[crypto.randomInt(0, chars.length)] + chars[crypto.randomInt(0, chars.length)];
+  return `${cleanPrefix}@${digits}${suffix}!`;
+}
 
 class UserService {
   /**
@@ -20,7 +29,20 @@ class UserService {
    * Create a new user enforcing hierarchy and scope
    */
   async createUser(creatorUser, userData) {
-    const { username, password, nama, role, rt, rw, nama_posyandu, jabatan, nomor_sk } = userData;
+    const {
+      username,
+      password,
+      nama,
+      role,
+      rt,
+      rw,
+      nama_posyandu,
+      jabatan,
+      nomor_sk,
+      kode_kecamatan,
+      kode_kelurahan,
+      must_change_password
+    } = userData;
 
     if (!username || !password || !nama || !role) {
       throw new Error('Username, password, nama, dan role wajib diisi.');
@@ -31,14 +53,17 @@ class UserService {
     // Cek duplikasi username
     const existing = await userRepository.findByUsername(cleanUsername);
     if (existing) {
-      throw new Error(`Username/NIK '${cleanUsername}' sudah terdaftar.`);
+      throw new Error(`Username/NIK/NIP '${cleanUsername}' sudah terdaftar.`);
     }
 
     // Hash password
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
 
-    // Siapkan data user
+    // Siapkan data user (inherit tenant dari creator bila tidak diisi eksplisit)
+    const effectiveKec = kode_kecamatan ? String(kode_kecamatan).trim() : (creatorUser.kode_kecamatan || null);
+    const effectiveKel = kode_kelurahan ? String(kode_kelurahan).trim() : (creatorUser.kode_kelurahan || null);
+
     const newUser = await userRepository.createUser({
       username: cleanUsername,
       password_hash,
@@ -49,6 +74,9 @@ class UserService {
       nama_posyandu: nama_posyandu ? String(nama_posyandu).trim() : null,
       jabatan: jabatan ? String(jabatan).trim() : null,
       nomor_sk: nomor_sk ? String(nomor_sk).trim() : null,
+      kode_kecamatan: effectiveKec,
+      kode_kelurahan: effectiveKel,
+      must_change_password: must_change_password !== undefined ? Boolean(must_change_password) : undefined,
       created_by_user_id: creatorUser.id,
       status: 'active'
     });
@@ -128,6 +156,8 @@ class UserService {
     if (updateData.nama_posyandu !== undefined) payload.nama_posyandu = updateData.nama_posyandu ? String(updateData.nama_posyandu).trim() : null;
     if (updateData.jabatan !== undefined) payload.jabatan = updateData.jabatan ? String(updateData.jabatan).trim() : null;
     if (updateData.nomor_sk !== undefined) payload.nomor_sk = updateData.nomor_sk ? String(updateData.nomor_sk).trim() : null;
+    if (updateData.kode_kecamatan !== undefined) payload.kode_kecamatan = updateData.kode_kecamatan ? String(updateData.kode_kecamatan).trim() : null;
+    if (updateData.kode_kelurahan !== undefined) payload.kode_kelurahan = updateData.kode_kelurahan ? String(updateData.kode_kelurahan).trim() : null;
 
     if (updateData.password && String(updateData.password).trim().length >= 6) {
       const salt = await bcrypt.genSalt(10);
@@ -216,3 +246,4 @@ class UserService {
 }
 
 module.exports = new UserService();
+module.exports.generateTemporaryPassword = generateTemporaryPassword;

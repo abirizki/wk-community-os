@@ -13,6 +13,8 @@ const pool = require('../db/pool');
 const { checkDatabase } = require('../db/check');
 const { requireAuth, requireRole } = require('../middleware/auth.middleware');
 const wilayahRepository = require('../repositories/wilayah.repository');
+const userService = require('../services/user.service');
+const userRepository = require('../repositories/user.repository');
 
 const { RuntimeMetricsAdapter } = require('../../packages/System/src/Telemetry/RuntimeMetricsAdapter');
 const { LiveActivityFeedService } = require('../../packages/System/src/Telemetry/LiveActivityFeedService');
@@ -661,6 +663,373 @@ router.post('/live-ops/probe', requireAuth, requireRole('superadmin'), async (re
       probedAt: new Date().toISOString()
     }
   });
+});
+
+// ============================================================================
+// TENANT & WILAYAH REGISTRY (LIVE MULTI-TENANT AGGREGATION & ONBOARDING)
+// ============================================================================
+
+async function countByTenant(tableName, extraWhere = '') {
+  const map = new Map();
+  try {
+    const whereClause = extraWhere ? `WHERE ${extraWhere}` : '';
+    const [rows] = await pool.query(
+      `SELECT kode_kelurahan, COUNT(*) AS cnt FROM \`${tableName}\` ${whereClause} GROUP BY kode_kelurahan`
+    );
+    for (const r of rows || []) {
+      if (r.kode_kelurahan) map.set(String(r.kode_kelurahan), Number(r.cnt || 0));
+    }
+  } catch (_err) {
+    // Table or kode_kelurahan column may not exist yet — fallback gracefully
+  }
+  return map;
+}
+
+// GET /api/superadmin/tenants - Live Multi-Tenant Registry for all Kelurahan
+router.get('/tenants', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const selectedKec = req.query.kode_kecamatan && req.query.kode_kecamatan !== 'ALL'
+      ? String(req.query.kode_kecamatan).trim()
+      : null;
+
+    const [
+      kecamatanList,
+      kelurahanList,
+      onlineInfo,
+      usersByKel,
+      activeUsersByKel,
+      wargaByKel,
+      kkByKel,
+      docTotalByKel,
+      docPendingByKel,
+      adminRows
+    ] = await Promise.all([
+      wilayahRepository.getAllKecamatan().catch(() => []),
+      wilayahRepository.getAllKelurahan(selectedKec).catch(() => []),
+      getLiveOnlineSessions(),
+      countByTenant('users'),
+      countByTenant('users', "status = 'active'"),
+      countByTenant('warga'),
+      countByTenant('kartu_keluarga'),
+      countByTenant('dokumen_request'),
+      countByTenant('dokumen_request', "UPPER(status) NOT IN ('COMPLETED','ISSUED','SELESAI','DISETUJUI','APPROVED_KELURAHAN','REJECTED','DITOLAK','REVOKED','CANCELLED','FAILED')"),
+      safeQuery(
+        "SELECT id, username, nama, role, status, kode_kelurahan FROM users WHERE role IN ('admin_kelurahan','admin','lurah') ORDER BY id ASC",
+        [],
+        []
+      )
+    ]);
+
+    const maint = liveOpsService.getMaintenanceState();
+    const maintSet = new Set((maint.kelurahan || []).map(k => String(k).toLowerCase()));
+
+    // Map admin accounts by kode_kelurahan
+    const adminsByKel = new Map();
+    for (const a of adminRows) {
+      const k = String(a.kode_kelurahan || '32.72.03.1004');
+      if (!adminsByKel.has(k)) adminsByKel.set(k, []);
+      adminsByKel.get(k).push({
+        id: a.id,
+        username: a.username,
+        nama: a.nama,
+        role: a.role,
+        status: a.status
+      });
+    }
+
+    // Count online sessions per kelurahan name
+    const onlineByKelName = new Map();
+    for (const u of onlineInfo.users || []) {
+      const key = String(u.kelurahan || 'Kebonjati').toLowerCase();
+      onlineByKelName.set(key, (onlineByKelName.get(key) || 0) + 1);
+    }
+
+    let liveCount = 0;
+    let onboardingCount = 0;
+    let inactiveCount = 0;
+    let maintenanceCount = 0;
+
+    const tenants = kelurahanList.map((kel) => {
+      const code = String(kel.kode_kelurahan);
+      const usersCount = usersByKel.get(code) || 0;
+      const activeUsers = activeUsersByKel.get(code) || 0;
+      const wargaCount = wargaByKel.get(code) || 0;
+      const kkCount = kkByKel.get(code) || 0;
+      const docTotal = docTotalByKel.get(code) || 0;
+      const docPending = docPendingByKel.get(code) || 0;
+      const adminAccounts = adminsByKel.get(code) || [];
+      const onlineCount = onlineByKelName.get(String(kel.nama_kelurahan || '').toLowerCase()) || 0;
+      const isMaintenance = Boolean(
+        maint.global ||
+        maintSet.has(code.toLowerCase()) ||
+        maintSet.has(String(kel.nama_kelurahan || '').toLowerCase())
+      );
+
+      let lifecycleStatus = 'BELUM_AKTIF';
+      if (wargaCount > 0 && (adminAccounts.length > 0 || usersCount > 0)) {
+        lifecycleStatus = code === '32.72.03.1004' ? 'LIVE' : 'LIVE';
+        liveCount += 1;
+      } else if (adminAccounts.length > 0 || usersCount > 0) {
+        lifecycleStatus = 'ONBOARDING';
+        onboardingCount += 1;
+      } else {
+        inactiveCount += 1;
+      }
+
+      if (isMaintenance) maintenanceCount += 1;
+
+      return {
+        kode_kelurahan: code,
+        kode_kecamatan: kel.kode_kecamatan,
+        nama_kelurahan: kel.nama_kelurahan,
+        nama_kecamatan: kel.nama_kecamatan || '-',
+        jumlah_rw: Number(kel.jumlah_rw || 0),
+        jumlah_rt: Number(kel.jumlah_rt || 0),
+        nama_lurah: kel.nama_lurah || '',
+        kontak_kelurahan: kel.kontak_kelurahan || '',
+        luas_wilayah_km2: kel.luas_wilayah_km2 || null,
+        lifecycleStatus,
+        isMaintenance,
+        metrics: {
+          users: usersCount,
+          activeUsers,
+          warga: wargaCount,
+          kk: kkCount,
+          docTotal,
+          docPending,
+          onlineCount
+        },
+        adminAccounts
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        summary: {
+          totalKelurahan: tenants.length,
+          liveCount,
+          onboardingCount,
+          inactiveCount,
+          maintenanceCount,
+          globalMaintenance: Boolean(maint.global)
+        },
+        kecamatanList,
+        tenants,
+        activeTenant: req.session.user?.active_tenant || null
+      }
+    });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'tenants', severity: 'ERROR' });
+    return res.status(500).json({ success: false, message: 'Gagal memuat Tenant & Wilayah Registry.' });
+  }
+});
+
+// PUT /api/superadmin/tenants/:kodeKelurahan - Update Profil Kelurahan di MySQL (pengganti localStorage)
+router.put('/tenants/:kodeKelurahan', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const kodeKelurahan = String(req.params.kodeKelurahan || '').trim();
+    const existing = await wilayahRepository.getKelurahanByKode(kodeKelurahan);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: `Kelurahan ${kodeKelurahan} tidak ditemukan.` });
+    }
+
+    const { nama_lurah, jumlah_rw, jumlah_rt, kontak_kelurahan } = req.body || {};
+    const nextLurah = nama_lurah !== undefined ? String(nama_lurah).trim() : (existing.nama_lurah || '');
+    const nextRw = jumlah_rw !== undefined && jumlah_rw !== '' ? Number(jumlah_rw) : Number(existing.jumlah_rw || 10);
+    const nextRt = jumlah_rt !== undefined && jumlah_rt !== '' ? Number(jumlah_rt) : Number(existing.jumlah_rt || 40);
+    const nextKontak = kontak_kelurahan !== undefined ? String(kontak_kelurahan).trim() : (existing.kontak_kelurahan || '');
+
+    await pool.execute(
+      `INSERT INTO wilayah_kelurahan (kode_kelurahan, kode_kecamatan, nama_kelurahan, jumlah_rw, jumlah_rt, nama_lurah, kontak_kelurahan)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         jumlah_rw = VALUES(jumlah_rw),
+         jumlah_rt = VALUES(jumlah_rt),
+         nama_lurah = VALUES(nama_lurah),
+         kontak_kelurahan = VALUES(kontak_kelurahan)`,
+      [kodeKelurahan, existing.kode_kecamatan, existing.nama_kelurahan, nextRw, nextRt, nextLurah, nextKontak]
+    );
+
+    liveOpsService.emitEvent({
+      severity: 'INFO',
+      module: 'tenant_registry',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      kelurahan: existing.nama_kelurahan,
+      action: 'UPDATE_KELURAHAN_PROFILE',
+      summary: `Profil Kelurahan ${existing.nama_kelurahan} (${kodeKelurahan}) diperbarui di database`
+    });
+
+    return res.json({
+      success: true,
+      message: `Profil Kelurahan ${existing.nama_kelurahan} berhasil disimpan ke database.`,
+      data: {
+        kode_kelurahan: kodeKelurahan,
+        nama_kelurahan: existing.nama_kelurahan,
+        nama_lurah: nextLurah,
+        jumlah_rw: nextRw,
+        jumlah_rt: nextRt,
+        kontak_kelurahan: nextKontak
+      }
+    });
+  } catch (err) {
+    errorTelemetry.captureError(err, { module: 'superadmin', action: 'update-tenant', severity: 'ERROR' });
+    return res.status(500).json({ success: false, message: err.message || 'Gagal menyimpan profil kelurahan.' });
+  }
+});
+
+// POST /api/superadmin/tenants/:kodeKelurahan/bootstrap-admin - 1-Klik Aktivasi & Bootstrap 1 Admin Kelurahan
+router.post('/tenants/:kodeKelurahan/bootstrap-admin', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const kodeKelurahan = String(req.params.kodeKelurahan || '').trim();
+    const kelurahan = await wilayahRepository.getKelurahanByKode(kodeKelurahan);
+    if (!kelurahan) {
+      return res.status(404).json({ success: false, message: `Kelurahan ${kodeKelurahan} tidak ditemukan.` });
+    }
+
+    const { nama, username, password, jabatan } = req.body || {};
+    const slug = String(kelurahan.nama_kelurahan || 'kelurahan')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '')
+      .slice(0, 18);
+
+    const finalUsername = username && String(username).trim()
+      ? String(username).trim()
+      : `admin.${slug}`;
+    const finalNama = nama && String(nama).trim()
+      ? String(nama).trim()
+      : `Admin Kelurahan ${kelurahan.nama_kelurahan}`;
+    const finalPassword = password && String(password).trim().length >= 6
+      ? String(password).trim()
+      : userService.generateTemporaryPassword(kelurahan.nama_kelurahan);
+
+    const created = await userService.createUser(req.session.user, {
+      username: finalUsername,
+      password: finalPassword,
+      nama: finalNama,
+      role: 'admin_kelurahan',
+      jabatan: jabatan ? String(jabatan).trim() : `Administrator Kelurahan ${kelurahan.nama_kelurahan}`,
+      kode_kecamatan: kelurahan.kode_kecamatan,
+      kode_kelurahan: kelurahan.kode_kelurahan,
+      must_change_password: true
+    });
+
+    liveOpsService.emitEvent({
+      severity: 'SUCCESS',
+      module: 'tenant_onboarding',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      kelurahan: kelurahan.nama_kelurahan,
+      action: 'BOOTSTRAP_ADMIN',
+      summary: `Bootstrap Admin Kelurahan ${kelurahan.nama_kelurahan} (${finalUsername}) berhasil dibuat`
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Akun Bootstrap Admin Kelurahan ${kelurahan.nama_kelurahan} berhasil dibuat.`,
+      data: {
+        user: created,
+        temporaryPassword: finalPassword,
+        kelurahan: {
+          kode_kelurahan: kelurahan.kode_kelurahan,
+          nama_kelurahan: kelurahan.nama_kelurahan,
+          nama_kecamatan: kelurahan.nama_kecamatan
+        }
+      }
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message || 'Gagal membuat akun bootstrap admin.' });
+  }
+});
+
+// ============================================================================
+// SUPERADMIN IAM SECURITY CONTROLS (REVOKE SESSION & SECURE TEMP RESET)
+// ============================================================================
+
+async function revokeUserSessionsById(targetUserId) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const rows = await safeQuery('SELECT session_id, data FROM sessions WHERE expires > ?', [nowSec], []);
+  const toDelete = [];
+  for (const row of rows) {
+    try {
+      const parsed = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+      if (parsed?.user && String(parsed.user.id) === String(targetUserId)) {
+        toDelete.push(row.session_id);
+      }
+    } catch (_err) {
+      // ignore malformed session
+    }
+  }
+  for (const sid of toDelete) {
+    await pool.query('DELETE FROM sessions WHERE session_id = ?', [sid]);
+  }
+  return toDelete.length;
+}
+
+// POST /api/superadmin/users/:id/revoke-session - Force Logout semua sesi aktif milik user
+router.post('/users/:id/revoke-session', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const target = await userRepository.findById(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
+    }
+    const revokedCount = await revokeUserSessionsById(target.id);
+    liveOpsService.emitEvent({
+      severity: 'WARN',
+      module: 'iam_security',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      action: 'REVOKE_SESSION',
+      summary: `Force Logout ${target.username} (${revokedCount} sesi aktif diputus)`
+    });
+    return res.json({
+      success: true,
+      message: `${revokedCount} sesi aktif untuk '${target.username}' berhasil diputus.`,
+      data: { userId: target.id, revokedCount }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Gagal memutus sesi pengguna.' });
+  }
+});
+
+// POST /api/superadmin/users/:id/generate-reset-password - Auto-generate password sementara + Force Logout
+router.post('/users/:id/generate-reset-password', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const target = await userRepository.findById(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
+    }
+    const customPassword = req.body?.new_password && String(req.body.new_password).trim().length >= 6
+      ? String(req.body.new_password).trim()
+      : null;
+    const tempPassword = customPassword || userService.generateTemporaryPassword(target.nama || 'BW');
+
+    await userService.resetPassword(req.session.user, target.id, tempPassword);
+    const revokedCount = await revokeUserSessionsById(target.id);
+
+    liveOpsService.emitEvent({
+      severity: 'WARN',
+      module: 'iam_security',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      action: 'RESET_PASSWORD',
+      summary: `Password '${target.username}' direset & ${revokedCount} sesi diputus`
+    });
+
+    return res.json({
+      success: true,
+      message: `Password sementara untuk '${target.username}' berhasil dibuat.`,
+      data: {
+        userId: target.id,
+        username: target.username,
+        temporaryPassword: tempPassword,
+        revokedCount
+      }
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message || 'Gagal mereset password.' });
+  }
 });
 
 module.exports = router;

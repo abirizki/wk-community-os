@@ -13,10 +13,36 @@ const router = express.Router();
 // Semua rute manajemen user mewajibkan autentikasi
 router.use(requireAuth);
 
-// GET /api/users - Daftar user berdasarkan scope caller
+// GET /api/users - Daftar user berdasarkan scope caller (mendukung pagination opsional)
 router.get('/', async (req, res) => {
   try {
     const users = await userService.listUsers(req.session.user, req.query);
+    if (req.query.page || req.query.limit) {
+      const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+      const limit = Math.min(100, Math.max(5, parseInt(req.query.limit, 10) || 20));
+      const total = users.length;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const safePage = Math.min(page, totalPages);
+      const start = (safePage - 1) * limit;
+      const paged = users.slice(start, start + limit);
+
+      const summary = {
+        total,
+        active: users.filter(u => u.status === 'active').length,
+        inactive: users.filter(u => u.status !== 'active').length,
+        aparatur: users.filter(u => ['superadmin', 'walikota', 'camat', 'lurah', 'admin_kelurahan', 'admin', 'staf_kelurahan'].includes(u.role)).length,
+        rtrw: users.filter(u => ['ketua_rw', 'admin_rw', 'ketua_rt'].includes(u.role)).length,
+        posyandu: users.filter(u => u.role === 'kader_posyandu').length,
+        warga: users.filter(u => u.role === 'warga').length
+      };
+
+      return res.json({
+        success: true,
+        data: paged,
+        pagination: { page: safePage, limit, total, totalPages },
+        summary
+      });
+    }
     res.json({ success: true, data: users });
   } catch (error) {
     console.error('List users error:', error);

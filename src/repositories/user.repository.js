@@ -7,6 +7,28 @@
 const pool = require('../db/pool');
 
 class UserRepository {
+  constructor() {
+    this._userColumnsCache = null;
+  }
+
+  /**
+   * Detect available columns on `users` table (cached per process)
+   * Ensures 100% backward compatibility across older and migrated schemas.
+   */
+  async getUserColumns() {
+    if (this._userColumnsCache) return this._userColumnsCache;
+    try {
+      const [cols] = await pool.query('SHOW COLUMNS FROM users');
+      this._userColumnsCache = new Set(cols.map(c => c.Field));
+    } catch (_err) {
+      this._userColumnsCache = new Set([
+        'id', 'username', 'password_hash', 'nama', 'role', 'rt', 'rw',
+        'status', 'created_at', 'nama_posyandu', 'jabatan', 'nomor_sk', 'created_by_user_id'
+      ]);
+    }
+    return this._userColumnsCache;
+  }
+
   /**
    * Find a user by username
    * @param {string} username 
@@ -127,6 +149,7 @@ class UserRepository {
    * @returns {Promise<Object>}
    */
   async createUser(data) {
+    const cols = await this.getUserColumns();
     const {
       username,
       password_hash,
@@ -138,13 +161,32 @@ class UserRepository {
       jabatan = null,
       nomor_sk = null,
       created_by_user_id = null,
-      status = 'active'
+      status = 'active',
+      kode_kecamatan = null,
+      kode_kelurahan = null,
+      must_change_password = undefined
     } = data;
 
+    const insertCols = ['username', 'password_hash', 'nama', 'role', 'rt', 'rw', 'nama_posyandu', 'jabatan', 'nomor_sk', 'created_by_user_id', 'status'];
+    const insertVals = [username, password_hash, nama, role, rt, rw, nama_posyandu, jabatan, nomor_sk, created_by_user_id, status];
+
+    if (cols.has('kode_kecamatan') && kode_kecamatan) {
+      insertCols.push('kode_kecamatan');
+      insertVals.push(String(kode_kecamatan).trim());
+    }
+    if (cols.has('kode_kelurahan') && kode_kelurahan) {
+      insertCols.push('kode_kelurahan');
+      insertVals.push(String(kode_kelurahan).trim());
+    }
+    if (cols.has('must_change_password') && must_change_password !== undefined) {
+      insertCols.push('must_change_password');
+      insertVals.push(must_change_password ? 1 : 0);
+    }
+
+    const placeholders = insertCols.map(() => '?').join(', ');
     const [result] = await pool.execute(
-      `INSERT INTO users (username, password_hash, nama, role, rt, rw, nama_posyandu, jabatan, nomor_sk, created_by_user_id, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [username, password_hash, nama, role, rt, rw, nama_posyandu, jabatan, nomor_sk, created_by_user_id, status]
+      `INSERT INTO users (${insertCols.join(', ')}) VALUES (${placeholders})`,
+      insertVals
     );
 
     return {
@@ -157,6 +199,8 @@ class UserRepository {
       nama_posyandu,
       jabatan,
       nomor_sk,
+      kode_kecamatan: kode_kecamatan || null,
+      kode_kelurahan: kode_kelurahan || null,
       status
     };
   }
@@ -168,14 +212,25 @@ class UserRepository {
    * @returns {Promise<Array>}
    */
   async findUsersByScope(currentUser, filters = {}) {
+    const cols = await this.getUserColumns();
+    const hasTenant = cols.has('kode_kelurahan') && cols.has('kode_kecamatan');
     const { role: userRole, rt: userRT, rw: userRW } = currentUser;
     const normalizedRole = userRole === 'admin' ? 'admin_kelurahan' : userRole;
 
+    const tenantSelect = hasTenant
+      ? ', u.kode_kecamatan, u.kode_kelurahan, wk.nama_kelurahan, wkec.nama_kecamatan'
+      : '';
+    const tenantJoin = hasTenant
+      ? `
+      LEFT JOIN wilayah_kelurahan wk ON u.kode_kelurahan = wk.kode_kelurahan
+      LEFT JOIN wilayah_kecamatan wkec ON u.kode_kecamatan = wkec.kode_kecamatan`
+      : '';
+
     let query = `
       SELECT u.id, u.username, u.nama, u.role, u.rt, u.rw, u.nama_posyandu, u.jabatan, u.nomor_sk, u.status, u.created_at,
-             creator.nama AS created_by_name
+             creator.nama AS created_by_name${tenantSelect}
       FROM users u
-      LEFT JOIN users creator ON u.created_by_user_id = creator.id
+      LEFT JOIN users creator ON u.created_by_user_id = creator.id${tenantJoin}
       WHERE 1=1
     `;
     const params = [];
@@ -184,25 +239,36 @@ class UserRepository {
     if (normalizedRole === 'superadmin' || normalizedRole === 'walikota') {
       // Sees all users
     } else if (normalizedRole === 'camat') {
-      // Camat sees users in their scope (excluding superadmin and walikota)
       query += ` AND u.role NOT IN ('superadmin', 'walikota')`;
+      if (hasTenant && currentUser.kode_kecamatan) {
+        query += ` AND u.kode_kecamatan = ?`;
+        params.push(currentUser.kode_kecamatan);
+      }
     } else if (normalizedRole === 'admin_kelurahan' || normalizedRole === 'lurah') {
-      // Sees all users within kelurahan (excluding executives superadmin, walikota, camat)
       query += ` AND u.role NOT IN ('superadmin', 'walikota', 'camat')`;
+      if (hasTenant && currentUser.kode_kelurahan) {
+        query += ` AND u.kode_kelurahan = ?`;
+        params.push(currentUser.kode_kelurahan);
+      }
     } else if (normalizedRole === 'ketua_rw' || normalizedRole === 'admin_rw') {
-      // Only sees users in their RW, excluding higher ranks
       query += ` AND u.rw = ? AND u.role NOT IN ('superadmin', 'walikota', 'camat', 'lurah', 'admin_kelurahan')`;
       params.push(userRW);
     } else if (normalizedRole === 'ketua_rt') {
-      // Only sees users in their RT and RW
       query += ` AND u.rt = ? AND u.rw = ? AND u.role = 'warga'`;
       params.push(userRT, userRW);
     } else {
-      // Normal warga cannot list users
       return [];
     }
 
     // Optional query filters
+    if (hasTenant && filters.kode_kecamatan && filters.kode_kecamatan !== 'ALL') {
+      query += ` AND u.kode_kecamatan = ?`;
+      params.push(filters.kode_kecamatan);
+    }
+    if (hasTenant && filters.kode_kelurahan && filters.kode_kelurahan !== 'ALL') {
+      query += ` AND u.kode_kelurahan = ?`;
+      params.push(filters.kode_kelurahan);
+    }
     if (filters.role) {
       query += ` AND u.role = ?`;
       params.push(filters.role);
@@ -220,14 +286,31 @@ class UserRepository {
       params.push(filters.status);
     }
     if (filters.search) {
-      query += ` AND (u.nama LIKE ? OR u.username LIKE ?)`;
-      params.push(`%${filters.search}%`, `%${filters.search}%`);
+      query += ` AND (u.nama LIKE ? OR u.username LIKE ? OR u.jabatan LIKE ?)`;
+      params.push(`%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`);
     }
 
     query += ` ORDER BY u.created_at DESC`;
 
-    const [rows] = await pool.execute(query, params);
-    return rows;
+    try {
+      const [rows] = await pool.execute(query, params);
+      return rows;
+    } catch (_joinErr) {
+      // Fallback if wilayah tables are not yet seeded in local DB
+      let fallbackSql = `
+        SELECT u.id, u.username, u.nama, u.role, u.rt, u.rw, u.nama_posyandu, u.jabatan, u.nomor_sk, u.status, u.created_at,
+               creator.nama AS created_by_name${hasTenant ? ', u.kode_kecamatan, u.kode_kelurahan' : ''}
+        FROM users u
+        LEFT JOIN users creator ON u.created_by_user_id = creator.id
+        WHERE 1=1
+      `;
+      const idxWhere = query.indexOf('WHERE 1=1');
+      if (idxWhere !== -1) {
+        fallbackSql = fallbackSql.replace('WHERE 1=1', query.slice(idxWhere));
+      }
+      const [rows] = await pool.execute(fallbackSql, params);
+      return rows;
+    }
   }
 
   /**
@@ -236,12 +319,16 @@ class UserRepository {
    * @param {Object} data 
    */
   async updateUser(id, data) {
+    const cols = await this.getUserColumns();
     const fields = [];
     const params = [];
 
-    const allowedCols = ['username', 'nama', 'role', 'rt', 'rw', 'nama_posyandu', 'jabatan', 'nomor_sk', 'status', 'password_hash'];
+    const allowedCols = [
+      'username', 'nama', 'role', 'rt', 'rw', 'nama_posyandu', 'jabatan', 'nomor_sk', 'status', 'password_hash',
+      'kode_kecamatan', 'kode_kelurahan', 'must_change_password'
+    ];
     for (const col of allowedCols) {
-      if (data[col] !== undefined) {
+      if (data[col] !== undefined && cols.has(col)) {
         fields.push(`${col} = ?`);
         params.push(data[col]);
       }

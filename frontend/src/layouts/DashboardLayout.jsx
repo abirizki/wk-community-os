@@ -76,14 +76,14 @@ export default function DashboardLayout() {
         {
           category: 'Panel Kontrol SuperAdmin',
           items: [
-            { name: 'Control Panel & Visualisasi', path: '/dashboard', icon: <BarChart3 size={19} /> },
-            { name: 'Command Center Wilayah', path: '/dashboard/command-center', icon: <Landmark size={19} /> },
+            { name: 'Control Panel & Live Ops', path: '/dashboard', icon: <BarChart3 size={19} /> },
+            { name: 'Tenant & Wilayah Registry', path: '/dashboard/command-center', icon: <Landmark size={19} /> },
           ]
         },
         {
           category: 'Manajemen Platform',
           items: [
-            { name: 'Kelola Pengguna & Otoritas', path: '/dashboard/users', icon: <ShieldCheck size={19} /> },
+            { name: 'Platform IAM & Otoritas', path: '/dashboard/users', icon: <ShieldCheck size={19} /> },
             { name: 'Gerbang Pesan WhatsApp', path: '/dashboard/whatsapp', icon: <MessageSquare size={19} /> },
           ]
         }

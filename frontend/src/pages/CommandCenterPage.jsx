@@ -31,8 +31,17 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import SuperAdminTenantRegistry from './superadmin/SuperAdminTenantRegistry';
 
 export default function CommandCenterPage() {
+  const { user } = useAuth();
+  if (user?.role === 'superadmin') {
+    return <SuperAdminTenantRegistry />;
+  }
+  return <ExecutiveCommandCenter />;
+}
+
+function ExecutiveCommandCenter() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

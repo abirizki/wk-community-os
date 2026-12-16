@@ -89,8 +89,8 @@ function canManageUserRole(req, res, next) {
     return res.status(400).json({ success: false, message: `Role target '${targetRole}' tidak valid.` });
   }
 
-  // Aturan 1: Hanya boleh membuat role dengan level LEBIH RENDAH (angka lebih besar)
-  if (creatorLevel >= targetLevel) {
+  // Aturan 1: Hanya boleh membuat role dengan level LEBIH RENDAH (kecuali superadmin)
+  if (creatorLevel >= targetLevel && creatorRole !== 'superadmin') {
     return res.status(403).json({ 
       success: false, 
       message: `Pelanggaran hirarki. Role '${creatorRole}' tidak berhak membuat akun dengan role '${targetRole}'.` 

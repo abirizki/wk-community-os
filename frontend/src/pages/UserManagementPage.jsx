@@ -32,6 +32,7 @@ import {
 import ModuleHeader from '../components/design-system/ModuleHeader';
 import { motion, AnimatePresence } from 'framer-motion';
 import MaskedField from '../components/MaskedField';
+import SuperAdminUserManagement from './superadmin/SuperAdminUserManagement';
 
 // Standardized Soft Sky Blue Civic Utility Role Meta
 const ROLE_DISPLAY = {
@@ -106,6 +107,14 @@ const CATEGORY_TABS = [
 ];
 
 export default function UserManagementPage() {
+  const { user } = useAuth();
+  if (user?.role === 'superadmin') {
+    return <SuperAdminUserManagement />;
+  }
+  return <RoleScopedUserManagement />;
+}
+
+function RoleScopedUserManagement() {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
