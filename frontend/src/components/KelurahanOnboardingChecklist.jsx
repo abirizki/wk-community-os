@@ -1,4 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { api } from '../utils/api';
+import OnboardingPejabatModal from './OnboardingPejabatModal';
 import { 
   Rocket, 
   CheckCircle2, 
@@ -15,7 +17,8 @@ import {
   FileSpreadsheet, 
   ShieldCheck, 
   HelpCircle,
-  PlayCircle
+  PlayCircle,
+  Siren
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -45,6 +48,23 @@ export default function KelurahanOnboardingChecklist({
   const [isMinimized, setIsMinimized] = useState(() => {
     return localStorage.getItem(`bw_onboarding_minimized_${kelKey}`) === 'true';
   });
+  const [pejabatModalOpen, setPejabatModalOpen] = useState(false);
+  const [pejabatDone, setPejabatDone] = useState(false);
+
+  const fetchPejabatStatus = async () => {
+    try {
+      const qs = govProfile?.nama_kelurahan ? `?kelurahan=${encodeURIComponent(govProfile.nama_kelurahan)}` : '';
+      const res = await api.get(`/aparatur/onboarding-status${qs}`);
+      const d = res?.data?.data || res?.data || {};
+      setPejabatDone(Boolean(d.isComplete));
+    } catch (_e) {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    fetchPejabatStatus();
+  }, [govProfile?.nama_kelurahan]);
 
   // Calculate Checklist Completion Criteria
   const steps = useMemo(() => {
@@ -115,9 +135,19 @@ export default function KelurahanOnboardingChecklist({
         actionLabel: 'Buat Akun RT / RW',
         actionIcon: UserPlus,
         onAction: onOpenUserModal
+      },
+      {
+        id: 'pejabat_babinsa_darurat',
+        stepNumber: 5,
+        title: 'Pejabat Kelurahan, Babinsa & Nomor Darurat',
+        description: 'Input nama & nomor WA Lurah, Sekretaris, Babinsa, Bhabinkamtibmas, serta nomor darurat (Puskesmas, Polsek, Damkar) agar langsung dijawab akurat oleh Kanaya AI.',
+        isDone: pejabatDone,
+        actionLabel: 'Input Pejabat & Darurat',
+        actionIcon: Siren,
+        onAction: () => setPejabatModalOpen(true)
       }
     ];
-  }, [govProfile, userList, executiveData, onOpenGovModal, onOpenUserModal, onNavigateTab]);
+  }, [govProfile, userList, executiveData, pejabatDone, onOpenGovModal, onOpenUserModal, onNavigateTab]);
 
   const completedCount = steps.filter(s => s.isDone).length;
   const progressPercent = Math.round((completedCount / steps.length) * 100);
@@ -158,6 +188,7 @@ export default function KelurahanOnboardingChecklist({
   }
 
   return (
+    <>
     <motion.div
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
@@ -179,11 +210,11 @@ export default function KelurahanOnboardingChecklist({
                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-300/60' 
                   : 'bg-sky-100 text-sky-800 border border-sky-300/60'
               }`}>
-                {isAllCompleted ? 'Siap Operasional 100%' : `${completedCount} dari 4 Selesai`}
+                {isAllCompleted ? 'Siap Operasional 100%' : `${completedCount} dari ${steps.length} Selesai`}
               </span>
             </div>
             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-              Panduan 4 langkah praktis mempersiapkan tata kelola administrasi digital sebelum melayani permohonan surat warga.
+              Panduan {steps.length} langkah praktis mempersiapkan tata kelola administrasi digital, tiga pilar (Babinsa/Bhabin), dan nomor darurat sebelum melayani warga.
             </p>
           </div>
         </div>
@@ -329,5 +360,13 @@ export default function KelurahanOnboardingChecklist({
         )}
       </AnimatePresence>
     </motion.div>
+    <OnboardingPejabatModal
+      isOpen={pejabatModalOpen}
+      onClose={() => setPejabatModalOpen(false)}
+      kelurahanName={govProfile?.nama_kelurahan || ''}
+      kecamatanName={govProfile?.nama_kecamatan || ''}
+      onSaved={fetchPejabatStatus}
+    />
+    </>
   );
 }

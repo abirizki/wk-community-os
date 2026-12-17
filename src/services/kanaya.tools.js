@@ -15,6 +15,7 @@ const aparaturRepository = require('../repositories/aparatur.repository');
 const posyanduRepository = require('../repositories/posyandu.repository');
 const wilayahRepository = require('../repositories/wilayah.repository');
 const liveOpsService = require('./live_ops.service');
+const { JABAR_EMERGENCY_NUMBERS } = require('./kanaya.jabar');
 const { RuntimeMetricsAdapter } = require('../../packages/System/src/Telemetry/RuntimeMetricsAdapter');
 
 const runtimeMetrics = new RuntimeMetricsAdapter({
@@ -389,36 +390,102 @@ async function getPosyanduSummary(context) {
   };
 }
 
+function normalizeWaLink(noWa, text = '') {
+  if (!noWa) return null;
+  const digits = String(noWa).replace(/[^0-9]/g, '');
+  if (digits.length < 9) return null;
+  const intl = digits.startsWith('0') ? `62${digits.slice(1)}` : (digits.startsWith('62') ? digits : `62${digits}`);
+  return `https://wa.me/${intl}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+
 /**
- * Tool 7: Aparatur & Contact Directory (Zero fabricated fallback!)
+ * Tool 7: Aparatur, RT/RW, Babinsa, Bhabinkamtibmas & Emergency Directory (Zero fabricated fallback!)
  */
 async function getAparaturDirectory(context) {
   if (!canUseTool(context.role, 'aparatur_directory')) return null;
 
   const scope = resolveScope(context);
+  const kelName = scope.namaKelurahan || null;
+
   try {
-    const list = await aparaturRepository.list(scope.namaKelurahan ? { kelurahan: scope.namaKelurahan } : {});
-    const contacts = (list || []).slice(0, 12).map(a => ({
+    const list = await aparaturRepository.list(kelName ? { kelurahan: kelName } : {});
+    const contacts = (list || []).map(a => ({
       jabatan: a.jabatan,
       kategori: a.kategori,
       nama: a.nama_pejabat,
-      no_wa: a.no_wa || null,
-      rw: a.rw || null,
-      rt: a.rt || null
+      nip_nrp: a.nip_nrp || null,
+      no_wa: a.no_wa || a.no_telp || null,
+      wa_link: normalizeWaLink(a.no_wa || a.no_telp),
+      rw: a.wilayah_rw || a.rw || null,
+      rt: a.wilayah_rt || a.rt || null,
+      alamat: a.alamat_kantor || null,
+      jam_layanan: a.jam_layanan || null
     }));
+
+    // Precision match for user's own RT, RW, Lurah, Babinsa, Bhabinkamtibmas & local emergency contacts
+    const normPad = (v) => v ? String(v).replace(/^0+/, '') : '';
+    const userRt = normPad(context.rt);
+    const userRw = normPad(context.rw);
+
+    let lurah = contacts.find(c => c.kategori === 'KELURAHAN' && /lurah/i.test(c.jabatan || '') && !/sekretaris/i.test(c.jabatan || '')) || null;
+    const sekretarisLurah = contacts.find(c => c.kategori === 'KELURAHAN' && /sekretaris/i.test(c.jabatan || '')) || null;
+    const babinsa = contacts.find(c => /babinsa/i.test(c.jabatan || '')) || null;
+    const bhabinkamtibmas = contacts.find(c => /bhabin/i.test(c.jabatan || '')) || null;
+    const myRw = userRw
+      ? contacts.find(c => c.kategori === 'RW' && normPad(c.rw) === userRw) || null
+      : contacts.find(c => c.kategori === 'RW') || null;
+    const myRt = userRt
+      ? contacts.find(c => c.kategori === 'RT' && normPad(c.rt) === userRt && (!userRw || !c.rw || normPad(c.rw) === userRw)) || null
+      : null;
+
+    const localEmergency = contacts.filter(c =>
+      c.kategori === 'DARURAT' ||
+      /puskesmas|damkar|polsek|ambulans|darurat|posko|rsud|klinik/i.test(c.jabatan || '')
+    );
+
+    // Fallback Lurah info from wilayah_kelurahan table (real DB, never dummy) if not yet in aparatur_kelurahan
+    if (!lurah && scope.kodeKelurahan) {
+      try {
+        const kelRow = await wilayahRepository.getKelurahanByKode(scope.kodeKelurahan);
+        if (kelRow && kelRow.nama_lurah) {
+          lurah = {
+            jabatan: `Lurah ${kelRow.nama_kelurahan}`,
+            kategori: 'KELURAHAN',
+            nama: kelRow.nama_lurah,
+            no_wa: kelRow.kontak_kelurahan || null,
+            wa_link: normalizeWaLink(kelRow.kontak_kelurahan)
+          };
+        }
+      } catch (_e) {
+        // ignore
+      }
+    }
+
     return {
       tool: 'aparatur_directory',
       dbAvailable: true,
       scope: scope.label,
-      kelurahan: scope.namaKelurahan || 'Kelurahan Anda',
-      contacts
+      kelurahan: kelName || 'Kelurahan Anda',
+      userRt: context.rt || null,
+      userRw: context.rw || null,
+      lurah,
+      sekretarisLurah,
+      babinsa,
+      bhabinkamtibmas,
+      myRw,
+      myRt,
+      localEmergency,
+      nationalEmergency: JABAR_EMERGENCY_NUMBERS,
+      contacts: contacts.slice(0, 15)
     };
   } catch (err) {
     return {
       tool: 'aparatur_directory',
       dbAvailable: false,
       scope: scope.label,
-      kelurahan: scope.namaKelurahan || 'Kelurahan Anda',
+      kelurahan: kelName || 'Kelurahan Anda',
+      localEmergency: [],
+      nationalEmergency: JABAR_EMERGENCY_NUMBERS,
       contacts: [],
       error: err.message
     };

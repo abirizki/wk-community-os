@@ -91,16 +91,18 @@ async function discoverAiStudioModels(apiKey) {
   }
 }
 
-function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) {
+function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop, enableWebSearch = false) {
   return [
-    'Anda adalah **Kanaya**, Asisten AI resmi aplikasi pemerintahan digital **BumiWarga**.',
+    'Anda adalah **Kanaya**, Asisten AI resmi aplikasi pemerintahan digital **BumiWarga** (Provinsi Jawa Barat).',
     'ATURAN WAJIB (TIDAK BOLEH DILANGGAR):',
     '1. Gunakan Bahasa Indonesia yang sopan, hangat, ringkas, dan profesional (boleh menyapa "Sampurasun" di awal bila sesuai).',
-    '2. HANYA gunakan angka, status, nama pejabat, nomor kontak, dan fakta yang tersedia di blok `GROUNDED_DATABASE_CONTEXT` dan `SOP_CONTEXT` di bawah. DILARANG KERAS mengarang angka, nama pejabat, nomor WA, atau status dokumen.',
-    '3. Jika suatu data bernilai `null`, kosong (`[]`), atau `dbAvailable: false`, katakan dengan jujur bahwa data belum tersedia/belum diisi di database, jangan menebak.',
+    enableWebSearch
+      ? '2. Untuk pertanyaan informasi publik/pemerintahan Provinsi Jawa Barat (seperti Gubernur Jabar saat ini, pejabat publik provinsi, kebijakan Pemprov Jabar), gunakan hasil Google Search Grounding terkini dan katalog `GROUNDED_DATABASE_CONTEXT`. JANGAN menebak jika tidak ada sumber.'
+      : '2. HANYA gunakan angka, status, nama pejabat, nomor kontak, dan fakta yang tersedia di blok `GROUNDED_DATABASE_CONTEXT` dan `SOP_CONTEXT` di bawah. DILARANG KERAS mengarang angka, nama pejabat, nomor WA, atau status dokumen.',
+    '3. Jika suatu data internal (seperti nama Ketua RT, Babinsa, atau status surat) bernilai `null`, kosong (`[]`), atau `dbAvailable: false`, katakan dengan jujur bahwa data belum diisi oleh Admin Kelurahan di Direktori Aparatur/database, jangan menebak.',
     '4. Patuhi otoritas role pengguna. Jangan pernah menjanjikan akses ke data di luar scope pengguna.',
     '5. Untuk keputusan berdampak tinggi (penetapan kelayakan bansos final, diagnosis medis, pengesahan TTE Lurah), jelaskan prosedurnya dan arahkan ke petugas/musyawarah manusia.',
-    '6. Gunakan format Markdown ringan (bullet point dan **bold** pada angka/status penting), maksimal 180 kata agar mudah dibaca di chat.',
+    '6. Gunakan format Markdown ringan (bullet point dan **bold** pada angka/nama/nomor penting), maksimal 190 kata agar mudah dibaca di chat.',
     '',
     'PROFIL PENGGUNA SAAT INI (DARI SESSION SERVER):',
     JSON.stringify({
@@ -109,7 +111,7 @@ function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) {
       scope: scopeLabel
     }),
     '',
-    'GROUNDED_DATABASE_CONTEXT (DATA RIIL MYSQL & TELEMETRI):',
+    'GROUNDED_DATABASE_CONTEXT (DATA RIIL MYSQL, DIREKTORI & TELEMETRI):',
     JSON.stringify(groundedData || {}),
     '',
     matchedSop
@@ -156,7 +158,7 @@ async function tryGenerate(url, apiKey, payload) {
   return { ok: true, text };
 }
 
-async function generateGroundedReply({ message, history = [], context, scopeLabel, groundedData, matchedSop = null }) {
+async function generateGroundedReply({ message, history = [], context, scopeLabel, groundedData, matchedSop = null, enableWebSearch = false }) {
   if (!isGeminiConfigured()) {
     return { usedGemini: false, reason: 'NO_API_KEY' };
   }
@@ -178,9 +180,9 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
     parts: [{ text: String(message).slice(0, 2000) }]
   });
 
-  const payload = {
+  const basePayload = {
     systemInstruction: {
-      parts: [{ text: buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) }]
+      parts: [{ text: buildSystemInstruction(context, scopeLabel, groundedData, matchedSop, enableWebSearch) }]
     },
     contents,
     generationConfig: {
@@ -189,6 +191,9 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
       topP: 0.9
     }
   };
+  const payload = enableWebSearch
+    ? { ...basePayload, tools: [{ google_search: {} }] }
+    : basePayload;
 
   // Initial model priority list (put cachedWorkingModel first for 1-shot speed)
   const initialModels = Array.from(new Set([
@@ -207,11 +212,15 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
 
   for (const model of initialModels) {
     try {
-      const res = await tryGenerate(buildUrl(model), apiKey, payload);
+      let res = await tryGenerate(buildUrl(model), apiKey, payload);
+      // If Google Search tool is unsupported on a specific model/tier (400), retry cleanly without tools
+      if (!res.ok && res.status === 400 && enableWebSearch) {
+        res = await tryGenerate(buildUrl(model), apiKey, basePayload);
+      }
       if (res.rateLimited) return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
       if (res.ok) {
         cachedWorkingModel = model;
-        return { usedGemini: true, model, reply: res.text };
+        return { usedGemini: true, model, reply: res.text, webSearchUsed: enableWebSearch };
       }
       if (res.status === 404) saw404 = true;
       attempts.push(`${model}=${res.status}${res.message ? `:${res.message}` : ''}`);

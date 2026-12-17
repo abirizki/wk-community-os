@@ -12,6 +12,7 @@
 
 const crypto = require('crypto');
 const { searchSop } = require('./kanaya.sop');
+const { getJabarKnowledgeBundle, JABAR_EMERGENCY_NUMBERS } = require('./kanaya.jabar');
 const tools = require('./kanaya.tools');
 const geminiClient = require('./kanaya.gemini');
 
@@ -109,6 +110,7 @@ class KanayaService {
     const limitations = [...deterministic.limitations];
 
     const shouldTryGemini = geminiClient.isGeminiConfigured() && intent !== 'public_sop';
+    const enableWebSearch = intent === 'jabar_public_admin';
     if (shouldTryGemini) {
       const geminiRes = await geminiClient.generateGroundedReply({
         message: cleanMsg,
@@ -116,13 +118,18 @@ class KanayaService {
         context,
         scopeLabel: scope.label,
         groundedData: grounding.payload,
-        matchedSop
+        matchedSop,
+        enableWebSearch
       });
 
       if (geminiRes.usedGemini && geminiRes.reply) {
         finalReply = geminiRes.reply;
-        engine = geminiRes.model || 'gemini-2.5-flash';
-        rationale.push(`Disintesis dengan ${engine} berbasis data ter-scope (${scope.label}).`);
+        engine = geminiRes.model || 'gemini-flash-latest';
+        rationale.push(
+          enableWebSearch
+            ? `Disintesis dengan ${engine} + Google Search Grounding (khusus info publik Jabar).`
+            : `Disintesis dengan ${engine} berbasis data ter-scope (${scope.label}).`
+        );
       } else if (geminiRes.reason && geminiRes.reason !== 'NO_API_KEY') {
         limitations.push(`Fallback ke mode deterministik (${geminiRes.reason}).`);
       }
@@ -253,16 +260,28 @@ class KanayaService {
       return { intent: 'posyandu_schedule_and_health' };
     }
 
-    // 10. Aparatur & Contacts (gunakan word boundary agar 'kelurahan' tidak cocok dengan 'lurah')
+    // 10. Aparatur, RT/RW, Babinsa, Bhabinkamtibmas & Nomor Darurat Lokal
     if (
-      q.includes('kontak') || q.includes('nomor') || /\b(wa|whatsapp|no wa|lurah)\b/i.test(q) ||
+      q.includes('kontak') || q.includes('nomor') || /\b(wa|whatsapp|no wa|no hp|hp|lurah|rt saya|rw saya)\b/i.test(q) ||
       q.includes('babinsa') || q.includes('bhabin') || q.includes('ketua rt') || q.includes('ketua rw') ||
-      q.includes('aparatur') || q.includes('pejabat')
+      q.includes('aparatur') || q.includes('pejabat') || q.includes('darurat') || q.includes('damkar') ||
+      q.includes('ambulans') || q.includes('polsek') || q.includes('puskesmas') || q.includes('112')
     ) {
       return { intent: 'contact_directory' };
     }
 
-    // 11. Public SOP
+    // 11. Administrasi & Pejabat Publik Provinsi Jawa Barat (Gubernur, Sapawarga, Disdukcapil, IKD)
+    if (
+      q.includes('gubernur') || q.includes('wakil gubernur') || q.includes('pemprov') ||
+      q.includes('jawa barat') || /\bjabar\b/i.test(q) || q.includes('sapawarga') ||
+      q.includes('disdukcapil') || q.includes('dukcapil') || /\bikd\b/i.test(q) ||
+      q.includes('ktp digital') || q.includes('pindah domisili') || q.includes('skpwni') ||
+      q.includes('akta kelahiran') || q.includes('akta kematian')
+    ) {
+      return { intent: 'jabar_public_admin' };
+    }
+
+    // 12. Public SOP
     const matchedSop = searchSop(msg);
     if (matchedSop) {
       return { intent: 'public_sop', sop: matchedSop };
@@ -322,8 +341,11 @@ class KanayaService {
       const dir = await tools.getAparaturDirectory(context);
       if (dir) {
         payload.aparatur = dir;
-        evidence.push({ label: 'Direktori Aparatur Wilayah', source: 'MySQL aparatur', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Direktori Aparatur, Tiga Pilar & Darurat', source: 'MySQL aparatur_kelurahan + wilayah_kelurahan + Katalog Darurat Jabar', as_of: nowIso, scope: scope.label });
       }
+    } else if (intent === 'jabar_public_admin') {
+      payload.jabarKnowledge = getJabarKnowledgeBundle();
+      evidence.push({ label: 'Referensi Administrasi Publik Jawa Barat', source: 'Katalog Layanan Jabar + Google Search Grounding (Publik)', as_of: nowIso, scope: 'Provinsi Jawa Barat' });
     } else if (intent === 'unknown' && geminiClient.isGeminiConfigured()) {
       // Give Gemini a lightweight role-scoped overview so natural/follow-up questions still get grounded answers!
       if (context.role === 'superadmin') {
@@ -536,21 +558,56 @@ class KanayaService {
       case 'contact_directory': {
         const dir = grounding.payload.aparatur;
         chips.push({ label: 'Buka Direktori Aparatur', type: 'navigate', url: '/dashboard/aparatur' });
+        const emergencyText = `\n\n**Nomor Penting Darurat (Jawa Barat / Nasional):**\n` +
+          JABAR_EMERGENCY_NUMBERS.slice(0, 4).map(e => `• **${e.number}** — ${e.label}`).join('\n');
+
         if (!dir || !dir.dbAvailable) {
-          reply = `Kanaya belum dapat memuat direktori kontak aparatur (${scope.label}) karena kendala koneksi database. Silakan buka menu Direktori Aparatur.`;
+          reply = `Kanaya belum dapat memuat direktori kontak aparatur (${scope.label}) karena kendala koneksi database.${emergencyText}`;
           confidence = 'low';
           limitations.push('Koneksi database aparatur gagal (tidak menggunakan nomor dummy).');
-        } else if (dir.contacts.length === 0) {
-          reply = `Direktori kontak aparatur untuk **${dir.kelurahan}** belum diisi di database. Admin Kelurahan dapat melengkapinya melalui menu **Direktori Aparatur**.`;
-          confidence = 'medium';
-          limitations.push('Data kontak aparatur belum tersedia di database untuk kelurahan ini.');
         } else {
-          const lines = dir.contacts.slice(0, 6).map(c =>
-            `• **${c.jabatan || c.kategori}**: ${c.nama}${c.no_wa ? ` (${c.no_wa})` : ''}`
-          ).join('\n');
-          reply = `**Kontak Resmi Aparatur (${dir.kelurahan}):**\n\n${lines}`;
-          rationale.push('Mengambil kontak aparatur asli dari database sesuai kelurahan pengguna.');
+          const lines = [];
+          if (dir.lurah) lines.push(`• **${dir.lurah.jabatan || 'Lurah'}**: ${dir.lurah.nama}${dir.lurah.no_wa ? ` (${dir.lurah.no_wa})` : ''}`);
+          if (dir.sekretarisLurah) lines.push(`• **${dir.sekretarisLurah.jabatan}**: ${dir.sekretarisLurah.nama}${dir.sekretarisLurah.no_wa ? ` (${dir.sekretarisLurah.no_wa})` : ''}`);
+          if (dir.babinsa) {
+            lines.push(`• **Babinsa TNI AD**: ${dir.babinsa.nama}${dir.babinsa.no_wa ? ` (${dir.babinsa.no_wa})` : ''}`);
+            if (dir.babinsa.wa_link) chips.push({ label: `WhatsApp Babinsa`, type: 'whatsapp', url: dir.babinsa.wa_link });
+          }
+          if (dir.bhabinkamtibmas) {
+            lines.push(`• **Bhabinkamtibmas Polri**: ${dir.bhabinkamtibmas.nama}${dir.bhabinkamtibmas.no_wa ? ` (${dir.bhabinkamtibmas.no_wa})` : ''}`);
+            if (dir.bhabinkamtibmas.wa_link) chips.push({ label: `WhatsApp Bhabinkamtibmas`, type: 'whatsapp', url: dir.bhabinkamtibmas.wa_link });
+          }
+          if (dir.myRw) {
+            lines.push(`• **Ketua RW ${dir.myRw.rw || dir.userRw || ''}**: ${dir.myRw.nama}${dir.myRw.no_wa ? ` (${dir.myRw.no_wa})` : ''}`);
+          }
+          if (dir.myRt) {
+            lines.push(`• **Ketua RT ${dir.myRt.rt || dir.userRt || ''}**: ${dir.myRt.nama}${dir.myRt.no_wa ? ` (${dir.myRt.no_wa})` : ''}`);
+            if (dir.myRt.wa_link) chips.push({ label: `WhatsApp Ketua RT`, type: 'whatsapp', url: dir.myRt.wa_link });
+          }
+          if (dir.localEmergency && dir.localEmergency.length > 0) {
+            for (const le of dir.localEmergency.slice(0, 3)) {
+              lines.push(`• **${le.jabatan}**: ${le.nama}${le.no_wa ? ` (${le.no_wa})` : ''}`);
+            }
+          }
+
+          if (lines.length === 0) {
+            reply = `Direktori pejabat & tiga pilar untuk **${dir.kelurahan}** belum diisi oleh Admin Kelurahan di database.${emergencyText}`;
+            confidence = 'medium';
+            limitations.push('Data pejabat kelurahan/Babinsa/RT belum diisi di Direktori Aparatur.');
+          } else {
+            reply = `**Kontak Resmi Aparatur & Tiga Pilar (${dir.kelurahan}):**\n\n${lines.join('\n')}${emergencyText}`;
+            rationale.push('Mengambil kontak pejabat kelurahan, Babinsa, RT/RW, dan nomor darurat dari MySQL.');
+          }
         }
+        break;
+      }
+
+      case 'jabar_public_admin': {
+        const jabar = grounding.payload.jabarKnowledge || getJabarKnowledgeBundle();
+        const svcLines = jabar.civicServices.slice(0, 4).map(s => `• **${s.title}**: ${s.summary}`).join('\n');
+        const emLines = jabar.emergencyNumbers.slice(0, 4).map(e => `• **${e.number}** (${e.label})`).join('\n');
+        reply = `**Informasi Layanan Administrasi Provinsi Jawa Barat:**\n\n${svcLines}\n\n**Nomor Darurat Resmi:**\n${emLines}\n\n*Catatan: Untuk info pejabat publik terkini (seperti Gubernur/Wakil Gubernur Jabar saat ini), pastikan mode Gemini aktif agar Kanaya dapat memverifikasi sumber publik terbaru.*`;
+        rationale.push('Menyajikan katalog layanan administrasi resmi Jawa Barat.');
         break;
       }
 
