@@ -127,11 +127,12 @@ class KanayaService {
         engine = geminiRes.model || 'gemini-flash-latest';
         rationale.push(
           enableWebSearch
-            ? `Disintesis dengan ${engine} + Google Search Grounding (khusus info publik Jabar).`
-            : `Disintesis dengan ${engine} berbasis data ter-scope (${scope.label}).`
+            ? 'Jawaban disusun berdasarkan referensi layanan pemerintahan Jawa Barat.'
+            : `Jawaban disusun sesuai data layanan resmi untuk wilayah ${scope.label}.`
         );
       } else if (geminiRes.reason && geminiRes.reason !== 'NO_API_KEY') {
-        limitations.push(`Fallback ke mode deterministik (${geminiRes.reason}).`);
+        // Log technical reason strictly on server console — never expose tech stack details to end users
+        console.warn(`[KanayaAI][${requestId}] Fallback reason:`, geminiRes.reason);
       }
     }
 
@@ -260,7 +261,19 @@ class KanayaService {
       return { intent: 'posyandu_schedule_and_health' };
     }
 
-    // 10. Aparatur, RT/RW, Babinsa, Bhabinkamtibmas & Nomor Darurat Lokal
+    // 10. Administrasi & Pejabat Publik Provinsi Jawa Barat / Kota Sukabumi (Gubernur, Wali Kota, Sapawarga, Disdukcapil, IKD)
+    if (
+      q.includes('gubernur') || q.includes('wakil gubernur') || q.includes('walikota') || q.includes('wali kota') ||
+      q.includes('wakil walikota') || q.includes('bupati') || q.includes('pemprov') || q.includes('pemkot') ||
+      q.includes('jawa barat') || /\bjabar\b/i.test(q) || q.includes('sapawarga') ||
+      q.includes('disdukcapil') || q.includes('dukcapil') || /\bikd\b/i.test(q) ||
+      q.includes('ktp digital') || q.includes('pindah domisili') || q.includes('skpwni') ||
+      q.includes('akta kelahiran') || q.includes('akta kematian')
+    ) {
+      return { intent: 'jabar_public_admin' };
+    }
+
+    // 11. Aparatur, RT/RW, Babinsa, Bhabinkamtibmas & Nomor Darurat Lokal
     if (
       q.includes('kontak') || q.includes('nomor') || /\b(wa|whatsapp|no wa|no hp|hp|lurah|rt saya|rw saya)\b/i.test(q) ||
       q.includes('babinsa') || q.includes('bhabin') || q.includes('ketua rt') || q.includes('ketua rw') ||
@@ -268,17 +281,6 @@ class KanayaService {
       q.includes('ambulans') || q.includes('polsek') || q.includes('puskesmas') || q.includes('112')
     ) {
       return { intent: 'contact_directory' };
-    }
-
-    // 11. Administrasi & Pejabat Publik Provinsi Jawa Barat (Gubernur, Sapawarga, Disdukcapil, IKD)
-    if (
-      q.includes('gubernur') || q.includes('wakil gubernur') || q.includes('pemprov') ||
-      q.includes('jawa barat') || /\bjabar\b/i.test(q) || q.includes('sapawarga') ||
-      q.includes('disdukcapil') || q.includes('dukcapil') || /\bikd\b/i.test(q) ||
-      q.includes('ktp digital') || q.includes('pindah domisili') || q.includes('skpwni') ||
-      q.includes('akta kelahiran') || q.includes('akta kematian')
-    ) {
-      return { intent: 'jabar_public_admin' };
     }
 
     // 12. Public SOP
@@ -301,25 +303,25 @@ class KanayaService {
       const liveOps = await tools.getSuperAdminLiveOps(context);
       if (liveOps) {
         payload.liveOps = liveOps;
-        evidence.push({ label: 'Telemetri Live Ops & SLA', source: 'RuntimeMetrics + LiveOpsService + MySQL', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Pemantauan Kondisi Layanan', source: 'Pusat Pemantauan BumiWarga', as_of: nowIso, scope: scope.label });
       }
     } else if (intent === 'tenant_registry') {
       const reg = await tools.getTenantRegistrySummary(context);
       if (reg) {
         payload.tenantRegistry = reg;
-        evidence.push({ label: 'Tenant & Wilayah Registry', source: 'Master Wilayah + MySQL Multi-Tenant', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Daftar Wilayah Kelurahan', source: 'Data Wilayah BumiWarga', as_of: nowIso, scope: scope.label });
       }
     } else if (intent === 'field_work_queue') {
       const queue = await tools.getWorkQueueAndComplaints(context);
       if (queue) {
         payload.workQueue = queue;
-        evidence.push({ label: 'Antrean Layanan & Pengaduan', source: 'MySQL dokumen_request & pengaduan', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Antrean Surat & Pengaduan', source: 'Catatan Pelayanan Kelurahan', as_of: nowIso, scope: scope.label });
       }
     } else if (intent === 'regional_analytics') {
       const demo = await tools.getRegionalDemographics(context);
       if (demo) {
         payload.demographics = demo;
-        evidence.push({ label: 'Analitik Wilayah Ter-Scope', source: 'MySQL warga, kartu_keluarga, dokumen_request, pbb, desil', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Ringkasan Data Wilayah', source: 'Catatan Kependudukan & Layanan Kelurahan', as_of: nowIso, scope: scope.label });
       }
       if (context.role === 'superadmin') {
         const liveOps = await tools.getSuperAdminLiveOps(context);
@@ -329,23 +331,23 @@ class KanayaService {
       const mySvc = await tools.getMyCitizenServices(context);
       if (mySvc) {
         payload.citizenServices = mySvc;
-        evidence.push({ label: 'Status Layanan Pribadi/Keluarga', source: 'MySQL dokumen_request, bansos_pengajuan, pengaduan, pbb', as_of: nowIso, scope: mySvc.scope });
+        evidence.push({ label: 'Status Layanan Pribadi/Keluarga', source: 'Catatan Pelayanan Warga BumiWarga', as_of: nowIso, scope: mySvc.scope });
       }
     } else if (intent === 'posyandu_schedule_and_health') {
       const pos = await tools.getPosyanduSummary(context);
       if (pos) {
         payload.posyandu = pos;
-        evidence.push({ label: 'Jadwal & Ringkasan Posyandu', source: 'MySQL posyandu & warga', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Jadwal & Layanan Posyandu', source: 'Kalender Posyandu Kelurahan', as_of: nowIso, scope: scope.label });
       }
     } else if (intent === 'contact_directory') {
       const dir = await tools.getAparaturDirectory(context);
       if (dir) {
         payload.aparatur = dir;
-        evidence.push({ label: 'Direktori Aparatur, Tiga Pilar & Darurat', source: 'MySQL aparatur_kelurahan + wilayah_kelurahan + Katalog Darurat Jabar', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Buku Kontak Wilayah & Darurat', source: 'Direktori Aparatur Kelurahan & Layanan Darurat Jabar', as_of: nowIso, scope: scope.label });
       }
     } else if (intent === 'jabar_public_admin') {
       payload.jabarKnowledge = getJabarKnowledgeBundle();
-      evidence.push({ label: 'Referensi Administrasi Publik Jawa Barat', source: 'Katalog Layanan Jabar + Google Search Grounding (Publik)', as_of: nowIso, scope: 'Provinsi Jawa Barat' });
+      evidence.push({ label: 'Informasi Pemerintahan Jawa Barat', source: 'Layanan Informasi Publik Jawa Barat', as_of: nowIso, scope: 'Provinsi Jawa Barat' });
     } else if (intent === 'unknown' && geminiClient.isGeminiConfigured()) {
       // Give Gemini a lightweight role-scoped overview so natural/follow-up questions still get grounded answers!
       if (context.role === 'superadmin') {
@@ -358,7 +360,7 @@ class KanayaService {
         payload.citizenServices = await tools.getMyCitizenServices(context);
       }
       if (Object.keys(payload).length > 0) {
-        evidence.push({ label: 'Konteks Data Sesuai Role', source: 'Database BumiWarga (Role-Scoped)', as_of: nowIso, scope: scope.label });
+        evidence.push({ label: 'Informasi Layanan Wilayah', source: 'Data Resmi BumiWarga', as_of: nowIso, scope: scope.label });
       }
     }
 
@@ -413,22 +415,22 @@ class KanayaService {
     switch (intent) {
       case 'superadmin_live_ops': {
         const lo = grounding.payload.liveOps;
-        chips.push({ label: 'Buka Live Ops Center', type: 'navigate', url: '/dashboard' });
-        chips.push({ label: 'Tenant & Wilayah Registry', type: 'navigate', url: '/dashboard/command-center' });
+        chips.push({ label: 'Buka Panel Pemantauan', type: 'navigate', url: '/dashboard' });
+        chips.push({ label: 'Daftar Wilayah Kelurahan', type: 'navigate', url: '/dashboard/command-center' });
         if (!lo) {
-          reply = 'Akses telemetri Live Ops hanya tersedia untuk SuperAdmin.';
+          reply = 'Ringkasan kondisi layanan hanya tersedia untuk pengelola platform.';
           confidence = 'low';
         } else {
           const maintLabel = lo.maintenance?.global
-            ? 'AKTIF (GLOBAL)'
-            : ((lo.maintenance?.kelurahan || []).length > 0 ? `AKTIF (${lo.maintenance.kelurahan.length} kelurahan)` : 'Normal (Nonaktif)');
-          reply = `**Ringkasan Live Operations Platform (SuperAdmin):**\n\n` +
-            `• **Server**: RAM **${lo.server.ramUsedPercent ?? '-'}%** • Heap **${lo.server.heapUsedMb ?? '-'} MB** • Disk **${lo.server.diskUsedPercent ?? '-'}%**\n` +
-            `• **APM (15m)**: **${lo.apm.rpm} RPM** • Avg Latency **${lo.apm.avgLatencyMs}ms** (P95: ${lo.apm.p95LatencyMs}ms) • Error 5xx **${lo.apm.error5xxRate}%**\n` +
-            `• **Sesi Online Aktif**: **${lo.onlineSessions ?? 'Tidak terhubung DB'}** sesi\n` +
-            `• **SLA Overdue**: **${lo.slaOverdue.dokumenOver24h ?? '-'}** surat (>24 jam) • **${lo.slaOverdue.pengaduanOver48h ?? '-'}** pengaduan (>48 jam)\n` +
-            `• **Mode Maintenance**: **${maintLabel}**`;
-          rationale.push('Mengambil snapshot real-time dari RuntimeMetrics, LiveOpsService, dan MySQL.');
+            ? 'Sedang Pemeliharaan (Menyeluruh)'
+            : ((lo.maintenance?.kelurahan || []).length > 0 ? `Pemeliharaan pada ${lo.maintenance.kelurahan.length} kelurahan` : 'Normal & Berjalan Lancar');
+          const statusGangguan = (lo.apm.error5xxRate || 0) === 0 ? 'Tidak ada gangguan layanan' : `Terdeteksi kendala (${lo.apm.error5xxRate}%)`;
+          reply = `**Ringkasan Kondisi Layanan BumiWarga:**\n\n` +
+            `• **Status Operasional**: **${maintLabel}** (${statusGangguan})\n` +
+            `• **Kapasitas Sumber Daya**: Memori terpakai **${lo.server.ramUsedPercent ?? '-'}%** • Penyimpanan terpakai **${lo.server.diskUsedPercent ?? '-'}%**\n` +
+            `• **Pengguna Aktif Saat Ini**: **${lo.onlineSessions ?? '-'}** pengguna online\n` +
+            `• **Layanan Perlu Perhatian**: **${lo.slaOverdue.dokumenOver24h ?? 0}** surat lewat 24 jam • **${lo.slaOverdue.pengaduanOver48h ?? 0}** pengaduan lewat 48 jam`;
+          rationale.push('Ringkasan kondisi operasional layanan BumiWarga.');
         }
         break;
       }
@@ -440,18 +442,18 @@ class KanayaService {
           reply = 'Data Tenant Registry hanya dapat diakses oleh SuperAdmin, Walikota, atau Camat.';
           confidence = 'low';
         } else if (!reg.dbAvailable) {
-          reply = `Master wilayah memuat **${reg.totalMasterKelurahan} kelurahan** (${scope.label}), namun koneksi agregasi database multi-tenant sedang tidak tersedia.`;
+          reply = `Terdapat **${reg.totalMasterKelurahan} kelurahan** terdaftar (${scope.label}), namun rincian aktivitas wilayah sedang belum dapat dimuat saat ini. Silakan coba sesaat lagi.`;
           confidence = 'low';
-          limitations.push('Database multi-tenant tidak dapat diakses saat ini.');
+          limitations.push('Rincian aktivitas wilayah sedang belum dapat dimuat.');
         } else {
           const topList = reg.topActiveTenants.length > 0
             ? reg.topActiveTenants.map(t => `• **Kel. ${t.nama_kelurahan}** (Kec. ${t.nama_kecamatan}): **${t.warga}** warga, **${t.users}** akun`).join('\n')
             : '• Belum ada kelurahan dengan data warga/akun tercatat.';
-          reply = `**Ringkasan Tenant & Wilayah (${scope.label}):**\n` +
-            `• Total Master Wilayah: **${reg.totalMasterKelurahan} kelurahan**\n` +
-            `• Kelurahan Aktif / Onboarding: **${reg.activeOrOnboardingCount} kelurahan**\n\n` +
-            `**Kelurahan Teraktif di Database:**\n${topList}`;
-          rationale.push('Agregasi langsung tabel wilayah_kelurahan, warga, dan users.');
+          reply = `**Ringkasan Wilayah Kelurahan (${scope.label}):**\n` +
+            `• Total Wilayah Terdaftar: **${reg.totalMasterKelurahan} kelurahan**\n` +
+            `• Kelurahan Aktif / Tahap Persiapan: **${reg.activeOrOnboardingCount} kelurahan**\n\n` +
+            `**Kelurahan Paling Aktif:**\n${topList}`;
+          rationale.push('Ringkasan wilayah kelurahan aktif.');
         }
         break;
       }
@@ -460,18 +462,18 @@ class KanayaService {
         const q = grounding.payload.workQueue;
         chips.push({ label: 'Buka Antrean Dokumen', type: 'navigate', url: '/dashboard/dokumen' });
         if (!q || !q.dbAvailable) {
-          reply = `Sampurasun **${context.nama}**. Kanaya belum dapat mengambil jumlah antrean terbaru di **${scope.label}** karena kendala koneksi database. Silakan periksa langsung melalui menu Layanan Dokumen.`;
+          reply = `Sampurasun **${context.nama}**. Informasi antrean terbaru untuk **${scope.label}** sedang belum dapat ditampilkan saat ini. Silakan periksa langsung melalui menu Layanan Dokumen.`;
           confidence = 'low';
-          limitations.push('Gagal mengambil antrean dari MySQL (tidak menampilkan angka perkiraan).');
+          limitations.push('Data antrean sedang belum dapat dimuat.');
         } else {
-          reply = `Sampurasun Pak/Ibu **${context.nama}** (${context.role.toUpperCase()})!\n\n` +
-            `Ringkasan antrean operasional untuk **${scope.label}**:\n` +
+          reply = `Sampurasun Pak/Ibu **${context.nama}**!\n\n` +
+            `Ringkasan antrean pelayanan untuk **${scope.label}**:\n` +
             `• **Permohonan Surat Menunggu Verifikasi**: **${q.pendingDocuments ?? 0} berkas**\n` +
-            `• **Pengaduan Warga Terbuka**: **${q.openComplaints ?? 0} tiket**\n\n` +
+            `• **Pengaduan Warga Terbuka**: **${q.openComplaints ?? 0} laporan**\n\n` +
             (q.pendingDocuments > 0
-              ? 'Silakan buka menu Layanan Dokumen untuk memproses verifikasi digital.'
+              ? 'Silakan buka menu Layanan Dokumen untuk memproses verifikasi.'
               : 'Tidak ada antrean surat tertunda saat ini di wilayah Anda.');
-          rationale.push(`Query antrean dokumen & pengaduan ter-scope pada ${scope.label}.`);
+          rationale.push(`Ringkasan antrean surat & pengaduan untuk ${scope.label}.`);
         }
         break;
       }
@@ -480,17 +482,17 @@ class KanayaService {
         const d = grounding.payload.demographics;
         chips.push({ label: 'Buka Dashboard Analitik', type: 'navigate', url: '/dashboard' });
         if (!d || !d.dbAvailable) {
-          reply = `Sampurasun **${context.nama}**. Data analitik untuk **${scope.label}** belum dapat dimuat karena koneksi database sedang tidak tersedia (Total Warga Terdata belum terverifikasi).`;
+          reply = `Sampurasun **${context.nama}**. Ringkasan data untuk **${scope.label}** sedang belum dapat ditampilkan saat ini (Total Warga Terdata belum terverifikasi).`;
           confidence = 'low';
-          limitations.push('Koneksi MySQL tidak tersedia.');
+          limitations.push('Ringkasan data wilayah sedang belum dapat dimuat.');
         } else {
-          reply = `**Ringkasan Analitik Wilayah (${scope.label}):**\n\n` +
+          reply = `**Ringkasan Pelayanan & Kependudukan (${scope.label}):**\n\n` +
             `• **Total Warga Terdata**: **${d.totalWarga ?? 0} jiwa** (**${d.totalKK ?? 0} KK**)\n` +
             `• **Layanan Surat Digital**: **${d.dokumenTotal ?? 0}** permohonan (**${d.dokumenSelesai ?? 0}** selesai/disetujui)\n` +
-            `• **Pengaduan Warga**: **${d.pengaduanTotal ?? 0}** total (**${d.pengaduanTerbuka ?? 0}** masih terbuka)\n` +
+            `• **Pengaduan Warga**: **${d.pengaduanTotal ?? 0}** total (**${d.pengaduanTerbuka ?? 0}** masih diproses)\n` +
             `• **Keluarga Desil 1–2**: **${d.keluargaDesil12 ?? 0} keluarga**\n` +
             `• **Realisasi PBB**: **${d.pbbLunas ?? 0}** lunas dari **${d.pbbTotal ?? 0}** objek pajak`;
-          rationale.push(`Agregasi langsung database untuk scope ${scope.label}.`);
+          rationale.push(`Ringkasan kependudukan & layanan untuk ${scope.label}.`);
         }
         break;
       }
@@ -503,9 +505,9 @@ class KanayaService {
           chips.unshift({ label: 'Masuk ke Layanan', type: 'navigate', url: '/login' });
           limitations.push('Memerlukan autentikasi akun warga.');
         } else if (!svc || !svc.dbAvailable) {
-          reply = `Kanaya belum dapat memeriksa status layanan pribadi Anda saat ini karena kendala koneksi database. Silakan cek langsung di menu Layanan Surat.`;
+          reply = `Status layanan pribadi Anda sedang belum dapat ditampilkan saat ini. Silakan cek langsung melalui menu Layanan Surat.`;
           confidence = 'low';
-          limitations.push('Koneksi MySQL tidak tersedia.');
+          limitations.push('Status layanan pribadi sedang belum dapat dimuat.');
         } else {
           const docLines = svc.dokumen.length > 0
             ? svc.dokumen.map(r => `• **${r.jenis_surat || 'Surat'}** — Status: **${r.status}**${r.nomor_surat ? ` (No: ${r.nomor_surat})` : ''}`).join('\n')
@@ -514,7 +516,7 @@ class KanayaService {
             ? `\n\n**Pengaduan Terakhir:**\n` + svc.pengaduan.slice(0, 3).map(c => `• ${c.judul || c.kategori} — **${c.status}**`).join('\n')
             : '';
           reply = `Berikut status layanan Anda (${svc.scope}):\n\n**Riwayat Surat Terakhir:**\n${docLines}${compLines}`;
-          rationale.push('Mengambil riwayat layanan pribadi dari MySQL berdasarkan NIK/KK aktif.');
+          rationale.push('Riwayat layanan pribadi warga.');
         }
         break;
       }
@@ -526,16 +528,16 @@ class KanayaService {
           reply = 'Untuk memeriksa status bantuan sosial keluarga, silakan masuk ke akun warga Anda terlebih dahulu.';
           limitations.push('Memerlukan autentikasi akun warga.');
         } else if (!svc || !svc.dbAvailable) {
-          reply = 'Kanaya belum dapat memverifikasi data bansos keluarga saat ini karena kendala koneksi database.';
+          reply = 'Data kepesertaan bantuan sosial keluarga sedang belum dapat ditampilkan saat ini. Silakan cek melalui menu Informasi Bansos.';
           confidence = 'low';
-          limitations.push('Koneksi MySQL tidak tersedia.');
+          limitations.push('Data bansos keluarga sedang belum dapat dimuat.');
         } else if (svc.bansos.length > 0) {
           const lines = svc.bansos.map(b => `• **${b.program || 'Bansos'}** — Status: **${b.status_penyaluran || 'Terdaftar'}**`).join('\n');
           reply = `Catatan kepesertaan bantuan sosial keluarga Anda (${svc.scope}):\n\n${lines}`;
         } else {
-          reply = `Halo **${context.nama}**, saat ini belum ditemukan catatan kepesertaan bantuan sosial aktif pada database untuk akun Anda (${svc.scope}). Anda dapat mengecek peringkat Desil atau berkonsultasi dengan Ketua RT setempat.`;
+          reply = `Halo **${context.nama}**, saat ini belum ditemukan catatan kepesertaan bantuan sosial aktif untuk keluarga Anda (${svc.scope}). Anda dapat mengecek peringkat Desil atau berkonsultasi dengan Ketua RT setempat.`;
         }
-        rationale.push('Audit kepesertaan bansos dari MySQL berdasarkan NIK aktif.');
+        rationale.push('Pemeriksaan kepesertaan bansos keluarga.');
         break;
       }
 
@@ -547,10 +549,10 @@ class KanayaService {
         } else {
           const schedLines = pos.upcomingSchedules.length > 0
             ? pos.upcomingSchedules.map(s => `• **${s.nama_posyandu}**${s.tanggal ? ` (${s.tanggal})` : ''}${s.lokasi ? ` — ${s.lokasi}` : ''}`).join('\n')
-            : '• Belum ada jadwal Posyandu mendatang yang tercatat di database untuk wilayah Anda.';
+            : '• Belum ada jadwal Posyandu mendatang yang tercatat untuk wilayah Anda.';
           reply = `**Informasi Posyandu (${scope.label}):**\n\n${schedLines}` +
             (context.role === 'warga' ? `\n\nData keluarga terdeteksi: **${pos.familyBalitaCount} balita**, **${pos.familyLansiaCount} lansia**.` : '');
-          rationale.push('Mengambil jadwal Posyandu aktual dari database.');
+          rationale.push('Jadwal layanan Posyandu wilayah.');
         }
         break;
       }
@@ -562,9 +564,9 @@ class KanayaService {
           JABAR_EMERGENCY_NUMBERS.slice(0, 4).map(e => `• **${e.number}** — ${e.label}`).join('\n');
 
         if (!dir || !dir.dbAvailable) {
-          reply = `Kanaya belum dapat memuat direktori kontak aparatur (${scope.label}) karena kendala koneksi database.${emergencyText}`;
+          reply = `Buku kontak aparatur untuk **${scope.label}** sedang belum dapat ditampilkan saat ini.${emergencyText}`;
           confidence = 'low';
-          limitations.push('Koneksi database aparatur gagal (tidak menggunakan nomor dummy).');
+          limitations.push('Buku kontak aparatur sedang belum dapat dimuat.');
         } else {
           const lines = [];
           if (dir.lurah) lines.push(`• **${dir.lurah.jabatan || 'Lurah'}**: ${dir.lurah.nama}${dir.lurah.no_wa ? ` (${dir.lurah.no_wa})` : ''}`);
@@ -591,12 +593,12 @@ class KanayaService {
           }
 
           if (lines.length === 0) {
-            reply = `Direktori pejabat & tiga pilar untuk **${dir.kelurahan}** belum diisi oleh Admin Kelurahan di database.${emergencyText}`;
+            reply = `Buku kontak pejabat & tiga pilar untuk **${dir.kelurahan}** belum dilengkapi oleh pihak Kelurahan.${emergencyText}`;
             confidence = 'medium';
-            limitations.push('Data pejabat kelurahan/Babinsa/RT belum diisi di Direktori Aparatur.');
+            limitations.push('Data kontak pejabat kelurahan/Babinsa/RT belum dilengkapi.');
           } else {
             reply = `**Kontak Resmi Aparatur & Tiga Pilar (${dir.kelurahan}):**\n\n${lines.join('\n')}${emergencyText}`;
-            rationale.push('Mengambil kontak pejabat kelurahan, Babinsa, RT/RW, dan nomor darurat dari MySQL.');
+            rationale.push('Kontak pejabat kelurahan, Babinsa, RT/RW, dan nomor darurat wilayah.');
           }
         }
         break;
@@ -604,10 +606,16 @@ class KanayaService {
 
       case 'jabar_public_admin': {
         const jabar = grounding.payload.jabarKnowledge || getJabarKnowledgeBundle();
-        const svcLines = jabar.civicServices.slice(0, 4).map(s => `• **${s.title}**: ${s.summary}`).join('\n');
-        const emLines = jabar.emergencyNumbers.slice(0, 4).map(e => `• **${e.number}** (${e.label})`).join('\n');
-        reply = `**Informasi Layanan Administrasi Provinsi Jawa Barat:**\n\n${svcLines}\n\n**Nomor Darurat Resmi:**\n${emLines}\n\n*Catatan: Untuk info pejabat publik terkini (seperti Gubernur/Wakil Gubernur Jabar saat ini), pastikan mode Gemini aktif agar Kanaya dapat memverifikasi sumber publik terbaru.*`;
-        rationale.push('Menyajikan katalog layanan administrasi resmi Jawa Barat.');
+        const ldr = jabar.leaders;
+        const emLines = jabar.emergencyNumbers.slice(0, 4).map(e => `• **${e.number}** — ${e.label}`).join('\n');
+        reply = `Sampurasun! Berikut informasi resmi pimpinan & layanan administrasi **Provinsi Jawa Barat** dan **Kota Sukabumi** (Periode ${ldr.periode}):\n\n` +
+          `• **Gubernur Jawa Barat**: **${ldr.provinsi.gubernur}**\n` +
+          `• **Wakil Gubernur Jawa Barat**: **${ldr.provinsi.wakil_gubernur}**\n` +
+          `• **Wali Kota Sukabumi**: **${ldr.kota_sukabumi.walikota}**\n` +
+          `• **Wakil Wali Kota Sukabumi**: **${ldr.kota_sukabumi.wakil_walikota}**\n\n` +
+          `**Nomor Darurat Resmi (24 Jam):**\n${emLines}\n\n` +
+          `Untuk layanan kependudukan (IKD/KTP Digital, Pindah Domisili, Akta) atau Sapawarga, silakan tanyakan langsung kepada Kanaya.`;
+        rationale.push('Menyajikan informasi resmi pimpinan & layanan administrasi Jawa Barat.');
         break;
       }
 

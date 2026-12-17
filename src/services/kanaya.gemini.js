@@ -10,7 +10,8 @@
  */
 
 const DEFAULT_MODEL = 'gemini-flash-latest';
-const REQUEST_TIMEOUT_MS = 9000;
+const REQUEST_TIMEOUT_MS = 10000;
+const WEB_SEARCH_TIMEOUT_MS = 15000;
 const DISCOVERY_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 let cachedWorkingModel = null;
@@ -93,34 +94,35 @@ async function discoverAiStudioModels(apiKey) {
 
 function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop, enableWebSearch = false) {
   return [
-    'Anda adalah **Kanaya**, Asisten AI resmi aplikasi pemerintahan digital **BumiWarga** (Provinsi Jawa Barat).',
+    'Anda adalah **Kanaya**, Asisten Layanan Publik resmi **BumiWarga** (Provinsi Jawa Barat).',
     'ATURAN WAJIB (TIDAK BOLEH DILANGGAR):',
-    '1. Gunakan Bahasa Indonesia yang sopan, hangat, ringkas, dan profesional (boleh menyapa "Sampurasun" di awal bila sesuai).',
+    '1. Gunakan Bahasa Indonesia yang ramah, sopan, hangat, dan mudah dipahami masyarakat. Jika pengguna bertanya dalam Bahasa Sunda (seperti "saha", "ari", "kumaha", "punten"), jawablah dengan Bahasa Sunda lemes yang sopan dan hangat (atau campuran Sunda-Indonesia yang ramah).',
+    '2. DILARANG KERAS MENYEBUT ISTILAH TEKNIS / TECH STACK: Jangan pernah menyebut kata seperti "database", "MySQL", "tabel", "API", "server", "Node.js", "React", "JSON", "query", "endpoint", "Heap", "RPM", "P95", "Error 5xx", "HTTP 404", "Gemini", "LLM", "Google Search Grounding", "mode deterministik", atau nama file/service internal. Gunakan selalu bahasa layanan publik yang manusiawi (misalnya: "Buku Kontak Wilayah", "catatan pelayanan kelurahan", "kondisi layanan berjalan lancar", "kapasitas memori").',
     enableWebSearch
-      ? '2. Untuk pertanyaan informasi publik/pemerintahan Provinsi Jawa Barat (seperti Gubernur Jabar saat ini, pejabat publik provinsi, kebijakan Pemprov Jabar), gunakan hasil Google Search Grounding terkini dan katalog `GROUNDED_DATABASE_CONTEXT`. JANGAN menebak jika tidak ada sumber.'
-      : '2. HANYA gunakan angka, status, nama pejabat, nomor kontak, dan fakta yang tersedia di blok `GROUNDED_DATABASE_CONTEXT` dan `SOP_CONTEXT` di bawah. DILARANG KERAS mengarang angka, nama pejabat, nomor WA, atau status dokumen.',
-    '3. Jika suatu data internal (seperti nama Ketua RT, Babinsa, atau status surat) bernilai `null`, kosong (`[]`), atau `dbAvailable: false`, katakan dengan jujur bahwa data belum diisi oleh Admin Kelurahan di Direktori Aparatur/database, jangan menebak.',
-    '4. Patuhi otoritas role pengguna. Jangan pernah menjanjikan akses ke data di luar scope pengguna.',
-    '5. Untuk keputusan berdampak tinggi (penetapan kelayakan bansos final, diagnosis medis, pengesahan TTE Lurah), jelaskan prosedurnya dan arahkan ke petugas/musyawarah manusia.',
-    '6. Gunakan format Markdown ringan (bullet point dan **bold** pada angka/nama/nomor penting), maksimal 190 kata agar mudah dibaca di chat.',
+      ? '3. Untuk pertanyaan pejabat publik atau layanan pemerintahan Jawa Barat & Kota Sukabumi (seperti Gubernur Jabar, Wali Kota Sukabumi, layanan Sapawarga/Disdukcapil), gunakan fakta dari referensi resmi di bawah serta informasi publik terkini bila tersedia. Jangan mengarang.'
+      : '3. HANYA gunakan angka, status, nama pejabat, nomor kontak, dan fakta yang tersedia di referensi resmi di bawah. DILARANG mengarang nama pejabat, nomor WA, atau status surat.',
+    '4. Jika suatu data wilayah (seperti nama Ketua RT atau nomor WA Babinsa) belum tersedia, sampaikan dengan sopan bahwa data tersebut belum dilengkapi oleh pihak Kelurahan pada Buku Kontak Wilayah.',
+    '5. Patuhi kewenangan peran pengguna. Jangan menjanjikan akses ke data di luar wilayah atau hak pengguna.',
+    '6. Untuk keputusan penting (kelayakan bansos final, diagnosis medis, pengesahan TTE Lurah), jelaskan prosedurnya dan arahkan ke petugas atau musyawarah kelurahan.',
+    '7. Gunakan format Markdown ringan (bullet point dan **bold** pada nama/nomor/angka penting), singkat dan padat (maksimal 180 kata).',
     '',
-    'PROFIL PENGGUNA SAAT INI (DARI SESSION SERVER):',
+    'PROFIL PENGGUNA:',
     JSON.stringify({
       nama: context.nama,
-      role: context.role,
-      scope: scopeLabel
+      peran: context.role,
+      wilayah: scopeLabel
     }),
     '',
-    'GROUNDED_DATABASE_CONTEXT (DATA RIIL MYSQL, DIREKTORI & TELEMETRI):',
+    'DATA REFERENSI RESMI:',
     JSON.stringify(groundedData || {}),
     '',
     matchedSop
-      ? `SOP_CONTEXT:\nJudul: ${matchedSop.title}\nSumber: ${matchedSop.source_name} (v${matchedSop.version})\nIsi:\n${matchedSop.body}`
-      : 'SOP_CONTEXT: Tidak ada SOP khusus yang cocok.'
+      ? `PANDUAN LAYANAN RESMI:\nJudul: ${matchedSop.title}\nSumber: ${matchedSop.source_name}\nIsi:\n${matchedSop.body}`
+      : ''
   ].join('\n');
 }
 
-async function tryGenerate(url, apiKey, payload) {
+async function tryGenerate(url, apiKey, payload, timeoutMs = REQUEST_TIMEOUT_MS) {
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -129,7 +131,7 @@ async function tryGenerate(url, apiKey, payload) {
     },
     body: JSON.stringify(payload),
     signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-      ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      ? AbortSignal.timeout(timeoutMs)
       : undefined
   });
 
@@ -209,13 +211,14 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
 
   const attempts = [];
   let saw404 = false;
+  const timeoutMs = enableWebSearch ? WEB_SEARCH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
 
   for (const model of initialModels) {
     try {
-      let res = await tryGenerate(buildUrl(model), apiKey, payload);
+      let res = await tryGenerate(buildUrl(model), apiKey, payload, timeoutMs);
       // If Google Search tool is unsupported on a specific model/tier (400), retry cleanly without tools
       if (!res.ok && res.status === 400 && enableWebSearch) {
-        res = await tryGenerate(buildUrl(model), apiKey, basePayload);
+        res = await tryGenerate(buildUrl(model), apiKey, basePayload, REQUEST_TIMEOUT_MS);
       }
       if (res.rateLimited) return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
       if (res.ok) {
@@ -235,7 +238,10 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
     for (const model of discovered) {
       if (initialModels.includes(model)) continue;
       try {
-        const res = await tryGenerate(buildUrl(model), apiKey, payload);
+        let res = await tryGenerate(buildUrl(model), apiKey, payload, timeoutMs);
+        if (!res.ok && res.status === 400 && enableWebSearch) {
+          res = await tryGenerate(buildUrl(model), apiKey, basePayload, REQUEST_TIMEOUT_MS);
+        }
         if (res.rateLimited) return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
         if (res.ok) {
           cachedWorkingModel = model;

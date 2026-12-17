@@ -4,6 +4,22 @@
  * Used as grounded context for Kanaya AI v2.5 alongside MySQL aparatur & Google Search Grounding.
  */
 
+const JABAR_REGIONAL_LEADERS = {
+  periode: '2025–2030',
+  provinsi: {
+    wilayah: 'Provinsi Jawa Barat',
+    gubernur: 'H. Dedi Mulyadi, S.H., M.M.',
+    wakil_gubernur: 'H. Erwan Setiawan, S.E.',
+    portal_resmi: 'https://jabarprov.go.id'
+  },
+  kota_sukabumi: {
+    wilayah: 'Kota Sukabumi',
+    walikota: 'H. Ayep Zaki, S.E., M.M.',
+    wakil_walikota: 'Bobby Maulana',
+    portal_resmi: 'https://sukabumikota.go.id'
+  }
+};
+
 const JABAR_EMERGENCY_NUMBERS = [
   { label: 'Layanan Darurat Terpadu (Bebas Pulsa 24 Jam)', number: '112', scope: 'Nasional / Kota & Kab. Jawa Barat' },
   { label: 'Kepolisian (Polri / Call Center)', number: '110', scope: 'Keamanan & Ketertiban' },
@@ -50,12 +66,14 @@ const JABAR_CIVIC_SERVICES = [
 function getJabarKnowledgeBundle() {
   return {
     region: 'Provinsi Jawa Barat',
+    leaders: JABAR_REGIONAL_LEADERS,
     emergencyNumbers: JABAR_EMERGENCY_NUMBERS,
     civicServices: JABAR_CIVIC_SERVICES
   };
 }
 
 module.exports = {
+  JABAR_REGIONAL_LEADERS,
   JABAR_EMERGENCY_NUMBERS,
   JABAR_CIVIC_SERVICES,
   getJabarKnowledgeBundle
