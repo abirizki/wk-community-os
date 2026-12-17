@@ -17,6 +17,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import KanayaEmblem from './KanayaEmblem';
 import {
   Sparkles,
   X,
@@ -376,8 +377,8 @@ export default function KanayaAIAssistant({ user: propUser }) {
   };
 
   const serverRegionText = currentUser?.kelurahan
-    ? `Terhubung Peladen Kelurahan ${currentUser.kelurahan}`
-    : 'Terhubung Peladen Jabar Pintar Digital';
+    ? `Layanan Kelurahan ${currentUser.kelurahan}`
+    : 'Asisten Layanan Publik Jawa Barat';
 
   return (
     <>
@@ -473,8 +474,8 @@ export default function KanayaAIAssistant({ user: propUser }) {
               <X className="w-6 h-6 text-white" />
             ) : (
               <div className="relative flex items-center justify-center">
-                <Sparkles className="w-6 h-6 text-amber-200 animate-spin-slow" />
-                <span className="absolute -bottom-1 -right-1 flex h-3 w-3">
+                <KanayaEmblem className="w-8 h-8" />
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-white"></span>
                 </span>
@@ -508,17 +509,25 @@ export default function KanayaAIAssistant({ user: propUser }) {
               transition={{ duration: 0.22, ease: 'easeOut' }}
               className="pointer-events-auto w-full sm:w-[440px] h-[85vh] sm:h-[620px] max-h-[85vh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-sky-100 z-10"
             >
-              {/* Header */}
+              {/* Header (Hybrid Option 3: Teh Kanaya Avatar + Kanaya Spark Emblem) */}
               <div className="bg-gradient-to-r from-sky-600 via-sky-700 to-blue-700 p-4 text-white flex items-center justify-between shrink-0 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white font-bold text-lg shadow-inner">
-                    <Sparkles className="w-5 h-5 text-amber-200" />
+                  <div className="relative w-11 h-11 shrink-0">
+                    <img
+                      src="/assets/kanaya-avatar-thumb.jpg"
+                      alt="Kanaya AI"
+                      className="w-11 h-11 rounded-2xl object-cover border-2 border-white/60 shadow-sm bg-sky-800"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                    <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sky-600 border border-white flex items-center justify-center shadow-xs">
+                      <KanayaEmblem className="w-3.5 h-3.5" />
+                    </span>
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-sm tracking-wide">Kanaya AI Assistant</h3>
+                      <h3 className="font-bold text-sm tracking-wide">Kanaya AI</h3>
                       <span className="text-[10px] bg-sky-500/60 text-white px-2 py-0.5 rounded-full font-semibold border border-white/20">
-                        SPBE v2026
+                        Bumi Warga
                       </span>
                     </div>
                     <p className="text-[11px] text-sky-100 flex items-center gap-1.5 mt-0.5">

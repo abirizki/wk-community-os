@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import KanayaAIAssistant from '../components/KanayaAIAssistant';
+import KanayaEmblem from '../components/KanayaEmblem';
 import {
   CreditCard,
   Lock,
@@ -329,10 +330,14 @@ export default function LoginPage() {
           </div>
 
           <div className="relative z-10">
-            {/* Logo & Civic Title dengan Gedung Sate Icon */}
+            {/* Logo Resmi Bumi Warga (Konsisten dengan Dashboard & PWA Install) */}
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md p-2 flex items-center justify-center border border-white/30 text-white shadow-inner">
-                <GedungSateIcon className="w-8 h-8 text-amber-200" glow={true} />
+              <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center border border-white/60 shadow-md">
+                <img
+                  src="/icon-bumi-warga.png"
+                  alt="Logo Bumi Warga"
+                  className="w-full h-full object-contain rounded-xl"
+                />
               </div>
               <div>
                 <h2 className="text-xl font-extrabold tracking-tight">Bumi Warga</h2>
@@ -340,11 +345,19 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Kanaya Public Assistant Intro (Khusus Sapaan Wargi) */}
+            {/* Kanaya Public Assistant Intro (Hybrid: Persona Avatar + Emblem) */}
             <div className="space-y-3 my-6 p-4 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 shadow-sm">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-white/25 flex items-center justify-center text-xl shadow-sm border border-white/25">
-                  👩🏻
+              <div className="flex items-center gap-3">
+                <div className="relative w-12 h-12 shrink-0">
+                  <img
+                    src="/assets/kanaya-avatar-thumb.jpg"
+                    alt="Kanaya AI Assistant"
+                    className="w-12 h-12 rounded-2xl object-cover border-2 border-white/70 shadow-md bg-sky-700"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sky-600 border border-white flex items-center justify-center shadow-xs">
+                    <KanayaEmblem className="w-3.5 h-3.5" />
+                  </span>
                 </div>
                 <div>
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-200 flex items-center gap-1">
@@ -390,11 +403,15 @@ export default function LoginPage() {
         <div className="flex-1 flex flex-col p-5 sm:p-8 justify-between bg-white relative">
           <div className="max-w-md w-full mx-auto my-auto space-y-4">
             
-            {/* Mobile Header Branding dengan Animasi Gedung Sate */}
+            {/* Mobile Header Branding Resmi Bumi Warga */}
             <div className="lg:hidden flex items-center justify-between -mx-5 -mt-5 px-5 py-3.5 bg-gradient-to-r from-sky-50 via-sky-50/60 to-white border-b border-sky-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white border border-sky-200 shadow-xs flex items-center justify-center text-sky-600">
-                  <GedungSateIcon className="w-5 h-5 text-sky-600" glow={true} />
+                <div className="w-9 h-9 rounded-xl bg-white border border-sky-200 shadow-xs p-1 flex items-center justify-center">
+                  <img
+                    src="/icon-bumi-warga.png"
+                    alt="Logo Bumi Warga"
+                    className="w-full h-full object-contain rounded-lg"
+                  />
                 </div>
                 <div>
                   <h2 className="text-sm font-extrabold text-slate-900 leading-tight">Bumi Warga</h2>
