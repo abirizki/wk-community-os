@@ -1,14 +1,20 @@
 /**
  * src/services/kanaya.gemini.js
- * Lightweight Native-Fetch Gemini Client for Kanaya AI v2 (Free-Tier Compatible)
+ * Lightweight Native-Fetch Gemini Client for Kanaya AI v2 (Free-Tier & Future-Proof)
  * - Zero external dependencies (uses Node 20/22 global fetch)
- * - Model default: gemini-2.5-flash (fast, generous Google AI Studio Free Tier)
+ * - Automatic Dynamic Model Discovery (`GET /v1beta/models`) when a model alias is retired (404)
+ * - Caches active working model in memory for fast 1-shot requests
+ * - Supports both Google AI Studio (`AIza...`) and Vertex AI Express Mode (`AQ....`) keys via `x-goog-api-key`
  * - Strict Database & SOP Grounding + Role Scope enforcement
  * - Automatic graceful fallback on missing key, 429 rate limit, or timeout
  */
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-flash-latest';
 const REQUEST_TIMEOUT_MS = 9000;
+const DISCOVERY_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+let cachedWorkingModel = null;
+let discoveredModelsCache = { models: [], fetchedAt: 0 };
 
 function isGeminiConfigured() {
   const key = String(process.env.GEMINI_API_KEY || '').trim();
@@ -22,28 +28,67 @@ function detectKeyType() {
   return 'ai-studio';
 }
 
-function buildCandidateTargets(apiKey, primaryModel) {
-  const models = Array.from(new Set([primaryModel, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(Boolean)));
-  const targets = [];
+function getActiveModelName() {
+  return cachedWorkingModel || String(process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+}
 
-  if (apiKey.startsWith('AQ.')) {
-    for (const m of models) {
-      const enc = encodeURIComponent(m);
-      targets.push({ label: `vertex-v1/${m}`, model: m, url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${enc}:generateContent` });
-      targets.push({ label: `vertex-v1beta1/${m}`, model: m, url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${enc}:generateContent` });
-    }
-    const encPrimary = encodeURIComponent(models[0]);
-    targets.push({ label: `aistudio-v1beta/${models[0]}`, model: models[0], url: `https://generativelanguage.googleapis.com/v1beta/models/${encPrimary}:generateContent` });
-  } else {
-    for (const m of models) {
-      const enc = encodeURIComponent(m);
-      targets.push({ label: `aistudio-v1beta/${m}`, model: m, url: `https://generativelanguage.googleapis.com/v1beta/models/${enc}:generateContent` });
-    }
-    const encPrimary = encodeURIComponent(models[0]);
-    targets.push({ label: `vertex-v1/${models[0]}`, model: models[0], url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encPrimary}:generateContent` });
+/**
+ * Dynamically discover active Gemini Flash models enabled for this AI Studio API key
+ * so Kanaya AI never breaks when Google deprecates older model versions.
+ */
+async function discoverAiStudioModels(apiKey) {
+  const now = Date.now();
+  if (discoveredModelsCache.models.length > 0 && (now - discoveredModelsCache.fetchedAt) < DISCOVERY_CACHE_TTL_MS) {
+    return discoveredModelsCache.models;
   }
 
-  return targets;
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+      method: 'GET',
+      headers: { 'x-goog-api-key': apiKey },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined
+    });
+    if (!res.ok) return [];
+
+    const json = await res.json();
+    const candidates = (json?.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        typeof m.name === 'string' &&
+        m.name.includes('gemini') &&
+        !m.name.includes('embedding') &&
+        !m.name.includes('tts') &&
+        !m.name.includes('image') &&
+        !m.name.includes('robotics') &&
+        !m.name.includes('computer-use')
+      )
+      .map(m => m.name.replace(/^models\//, ''));
+
+    // Prioritize fast free-tier friendly flash models (latest / lite / flash)
+    const scored = candidates.sort((a, b) => {
+      const score = (name) => {
+        let s = 0;
+        if (name.includes('flash')) s += 50;
+        if (name.includes('latest')) s += 20;
+        if (name.includes('3.') || name.includes('3-')) s += 15;
+        if (name.includes('2.5')) s += 10;
+        if (name.includes('lite')) s += 8;
+        if (name.includes('pro')) s += 5;
+        if (name.includes('thinking') || name.includes('exp')) s -= 10;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+
+    const top = scored.slice(0, 4);
+    if (top.length > 0) {
+      discoveredModelsCache = { models: top, fetchedAt: now };
+    }
+    return top;
+  } catch (_err) {
+    return [];
+  }
 }
 
 function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) {
@@ -73,16 +118,53 @@ function buildSystemInstruction(context, scopeLabel, groundedData, matchedSop) {
   ].join('\n');
 }
 
+async function tryGenerate(url, apiKey, payload) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
+    body: JSON.stringify(payload),
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+      ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      : undefined
+  });
+
+  if (response.status === 429) {
+    return { ok: false, rateLimited: true, status: 429 };
+  }
+
+  if (!response.ok) {
+    let shortMsg = '';
+    try {
+      const errJson = await response.json();
+      shortMsg = errJson?.error?.message ? String(errJson.error.message).slice(0, 70) : '';
+    } catch (_e) {
+      // ignore non-json error body
+    }
+    return { ok: false, status: response.status, message: shortMsg };
+  }
+
+  const json = await response.json();
+  const text = json?.candidates?.[0]?.content?.parts
+    ?.map(p => p.text || '')
+    .join('')
+    .trim();
+
+  if (!text) return { ok: false, status: 200, message: 'EMPTY_RESPONSE' };
+  return { ok: true, text };
+}
+
 async function generateGroundedReply({ message, history = [], context, scopeLabel, groundedData, matchedSop = null }) {
   if (!isGeminiConfigured()) {
     return { usedGemini: false, reason: 'NO_API_KEY' };
   }
 
   const apiKey = String(process.env.GEMINI_API_KEY).trim();
-  const primaryModel = String(process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  const targets = buildCandidateTargets(apiKey, primaryModel);
+  const isVertexKey = apiKey.startsWith('AQ.');
+  const envModel = String(process.env.GEMINI_MODEL || '').trim();
 
-  // Convert sanitized conversation history (last 8 turns) into Gemini contents
   const contents = [];
   for (const turn of (history || []).slice(-8)) {
     if (!turn || !turn.content) continue;
@@ -108,53 +190,52 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
     }
   };
 
+  // Initial model priority list (put cachedWorkingModel first for 1-shot speed)
+  const initialModels = Array.from(new Set([
+    cachedWorkingModel,
+    envModel || DEFAULT_MODEL,
+    'gemini-flash-latest',
+    'gemini-2.5-flash-lite'
+  ].filter(Boolean)));
+
+  const buildUrl = (m) => isVertexKey
+    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+
   const attempts = [];
-  for (const target of targets) {
+  let saw404 = false;
+
+  for (const model of initialModels) {
     try {
-      const response = await fetch(target.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify(payload),
-        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-          ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-          : undefined
-      });
-
-      if (response.status === 429) {
-        return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
+      const res = await tryGenerate(buildUrl(model), apiKey, payload);
+      if (res.rateLimited) return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
+      if (res.ok) {
+        cachedWorkingModel = model;
+        return { usedGemini: true, model, reply: res.text };
       }
-      if (!response.ok) {
-        let shortMsg = '';
-        try {
-          const errJson = await response.json();
-          shortMsg = errJson?.error?.message ? `:${String(errJson.error.message).slice(0, 60)}` : '';
-        } catch (_e) {
-          // ignore non-json error body
-        }
-        attempts.push(`${target.label}=${response.status}${shortMsg}`);
-        // If 401/403 on first vertex endpoint, still allow trying next distinct host once
-        continue;
-      }
-
-      const json = await response.json();
-      const text = json?.candidates?.[0]?.content?.parts
-        ?.map(p => p.text || '')
-        .join('')
-        .trim();
-
-      if (text) {
-        return {
-          usedGemini: true,
-          model: target.model,
-          reply: text
-        };
-      }
-      attempts.push(`${target.label}=EMPTY`);
+      if (res.status === 404) saw404 = true;
+      attempts.push(`${model}=${res.status}${res.message ? `:${res.message}` : ''}`);
     } catch (err) {
-      attempts.push(`${target.label}=${err.name === 'TimeoutError' ? 'TIMEOUT' : 'NET_ERR'}`);
+      attempts.push(`${model}=${err.name === 'TimeoutError' ? 'TIMEOUT' : 'NET_ERR'}`);
+    }
+  }
+
+  // If AI Studio key hit 404 on static aliases, dynamically discover active models for this key!
+  if (!isVertexKey && saw404) {
+    const discovered = await discoverAiStudioModels(apiKey);
+    for (const model of discovered) {
+      if (initialModels.includes(model)) continue;
+      try {
+        const res = await tryGenerate(buildUrl(model), apiKey, payload);
+        if (res.rateLimited) return { usedGemini: false, reason: 'RATE_LIMITED_FREE_TIER' };
+        if (res.ok) {
+          cachedWorkingModel = model;
+          return { usedGemini: true, model, reply: res.text };
+        }
+        attempts.push(`auto/${model}=${res.status}${res.message ? `:${res.message}` : ''}`);
+      } catch (err) {
+        attempts.push(`auto/${model}=${err.name === 'TimeoutError' ? 'TIMEOUT' : 'NET_ERR'}`);
+      }
     }
   }
 
@@ -164,5 +245,6 @@ async function generateGroundedReply({ message, history = [], context, scopeLabe
 module.exports = {
   isGeminiConfigured,
   detectKeyType,
+  getActiveModelName,
   generateGroundedReply
 };
