@@ -31,6 +31,7 @@ export default function SuperAdminWhatsAppHub() {
   const [kelurahanList, setKelurahanList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [probing, setProbing] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   // Composer state
@@ -65,6 +66,24 @@ export default function SuperAdminWhatsAppHub() {
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  const handleVerifyConnection = async () => {
+    setProbing(true);
+    try {
+      const res = await api.post('/whatsapp/verify-connection', {});
+      const d = res?.data?.data || res?.data || {};
+      if (d.connected) {
+        showToast('success', `${d.provider} TERHUBUNG (${d.device_status || 'OK'})${d.quota != null ? ` • Kuota: ${d.quota}` : ''} — ${d.detail || ''}`);
+      } else {
+        showToast('error', `${d.provider || 'Gateway'} belum terhubung: ${d.detail || 'Periksa token & perangkat'}`);
+      }
+      loadData();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || err.message || 'Gagal menguji koneksi gateway.');
+    } finally {
+      setProbing(false);
+    }
+  };
 
   const applyTemplate = (nextType, nextKel) => {
     setTemplateType(nextType);
@@ -132,12 +151,21 @@ export default function SuperAdminWhatsAppHub() {
             <p className="text-[11px] text-slate-400">Broadcast multi-kelurahan • Notifikasi Onboarding &amp; Maintenance • Monitoring Log Pengiriman</p>
           </div>
         </div>
-        <button
-          onClick={loadData}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
-        >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleVerifyConnection}
+            disabled={probing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+          >
+            <Radio size={13} className={probing ? 'animate-pulse' : ''} /> {probing ? 'Mengecek...' : 'Cek Koneksi Live'}
+          </button>
+          <button
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Feedback Banner */}
