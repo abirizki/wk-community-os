@@ -10,6 +10,9 @@ const path = require('path');
 const pool = require('./pool');
 
 const STANDARD_PASSWORD_HASH = '$2b$10$hN5MqJELAnUdVw3eoFGBgObO9O5oF/eCGw3rLk6SJv/B4ZMJ7ev3q'; // BumiWarga@2026
+// Saklar Production Hygiene: auto-seeding data dummy hanya berjalan jika ENABLE_DEMO_SEED=true.
+// Di production, SuperAdmin dapat menginjeksi & membersihkan data demo per kelurahan secara manual via Tenant Registry.
+const ENABLE_DEMO_SEED = String(process.env.ENABLE_DEMO_SEED || 'false').toLowerCase() === 'true';
 
 const STANDARD_ACCOUNTS = [
   // 1. Eksekutif & Diskominfo
@@ -690,9 +693,9 @@ async function autoPatchDatabase() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // Seed Tempat Ibadah Percontohan jika kosong
+      // Seed Tempat Ibadah Percontohan jika kosong (hanya saat ENABLE_DEMO_SEED=true)
       const [ibadahRows] = await connection.query("SELECT COUNT(*) as count FROM fasilitas_keagamaan");
-      if (ibadahRows[0].count === 0) {
+      if (ENABLE_DEMO_SEED && ibadahRows[0].count === 0) {
         await connection.execute(`
           INSERT INTO fasilitas_keagamaan 
             (nama_tempat_ibadah, jenis_agama, jenis_tempat_ibadah, alamat, rt, rw, daya_tampung_jamaah, status_tanah, apakah_beririsan, rt_rw_beririsan, nama_pengurus_dkm, no_kontak_pengurus, titik_evakuasi_bencana, status_verifikasi)
@@ -734,9 +737,9 @@ async function autoPatchDatabase() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // Seed Kos/Kontrakan Percontohan jika kosong
+      // Seed Kos/Kontrakan Percontohan jika kosong (hanya saat ENABLE_DEMO_SEED=true)
       const [hunianRows] = await connection.query("SELECT COUNT(*) as count FROM hunian_sewa");
-      if (hunianRows[0].count === 0) {
+      if (ENABLE_DEMO_SEED && hunianRows[0].count === 0) {
         await connection.execute(`
           INSERT INTO hunian_sewa 
             (nama_hunian, jenis_hunian, alamat, rt, rw, jumlah_kamar_pintu, jumlah_penghuni_aktif, jumlah_penghuni_pelajar, jumlah_penghuni_pekerja, nama_pemilik, no_kontak_pemilik, apakah_pemilik_tinggal_di_rt, alamat_pemilik, kepatuhan_wajib_lapor_24jam, status_verifikasi)
@@ -785,9 +788,9 @@ async function autoPatchDatabase() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // Seed Kelompok Rentan Percontohan jika kosong
+      // Seed Kelompok Rentan Percontohan jika kosong (hanya saat ENABLE_DEMO_SEED=true)
       const [rentanRows] = await connection.query("SELECT COUNT(*) as count FROM kelompok_rentan_rt");
-      if (rentanRows[0].count === 0) {
+      if (ENABLE_DEMO_SEED && rentanRows[0].count === 0) {
         await connection.execute(`
           INSERT INTO kelompok_rentan_rt 
             (kategori, nik, nama, no_kk, tanggal_lahir, usia, jenis_kelamin, alamat, rt, rw, status_tempat_tinggal, nama_wali_pengasuh, no_kontak_wali, status_sekolah, nama_sekolah, tingkat_kemandirian_adl, riwayat_penyakit_kronis, bansos_diterima, kebutuhan_mendesak, sumber_pendataan, status_verifikasi)
@@ -919,15 +922,17 @@ async function autoPatchDatabase() {
         console.warn('[AutoPatch] Seed warga Ny. Hj. Yayah Rokayah note:', wYayahErr.message);
       }
       
-      // Master Seeder: Periksa apakah 200 warga telah terisi di database
-      try {
-        const [wCount] = await connection.query("SELECT COUNT(*) as count FROM warga WHERE nik = '3272030103810001'");
-        if (wCount[0].count === 0) {
-          const { seedFullProduction } = require(path.join(__dirname, '../../scripts/seed_full_production.js'));
-          await seedFullProduction(connection);
+      // Master Seeder: Periksa apakah 200 warga demo perlu diisi (hanya saat ENABLE_DEMO_SEED=true)
+      if (ENABLE_DEMO_SEED) {
+        try {
+          const [wCount] = await connection.query("SELECT COUNT(*) as count FROM warga WHERE nik = '3272030103810001'");
+          if (wCount[0].count === 0) {
+            const { seedFullProduction } = require(path.join(__dirname, '../../scripts/seed_full_production.js'));
+            await seedFullProduction(connection);
+          }
+        } catch (seedErr) {
+          console.warn('[AutoPatch] Master 200 warga seed note:', seedErr.message);
         }
-      } catch (seedErr) {
-        console.warn('[AutoPatch] Master 200 warga seed note:', seedErr.message);
       }
 
       // Password Self-Healing: Pastikan seluruh akun menggunakan hash BumiWarga@2026 yang valid
@@ -1478,7 +1483,8 @@ async function autoPatchDatabase() {
       console.warn('[AutoPatch] Rekonsiliasi akun & wilayah note:', e.message);
     }
 
-    // 26. Injeksi Otomatis Data Seeding SADA JABAR (Buku Kas, Iuran Bulanan, Faskes, Faspend)
+    // 26. Injeksi Otomatis Data Seeding SADA JABAR (Hanya aktif saat ENABLE_DEMO_SEED=true)
+    if (ENABLE_DEMO_SEED) {
     try {
       let shouldSeedCoherence = false;
       try {
@@ -1544,6 +1550,9 @@ async function autoPatchDatabase() {
       }
     } catch (seedVisualErr) {
       console.warn('[AutoPatch] Auto-seed Master Visual Dashboard note:', seedVisualErr.message);
+    }
+    } else {
+      console.log('[AutoPatch] Production Hygiene aktif (ENABLE_DEMO_SEED=false): auto-seeder data dummy dilewati. Gunakan Demo Sandbox SuperAdmin untuk injeksi demo per kelurahan.');
     }
 
     console.log('[AutoPatch] Skema database dan akun standar diverifikasi.');

@@ -2141,10 +2141,10 @@ export default function BansosPage() {
                     {beritaAcaraData.kop?.instansi || 'PEMERINTAH KOTA SUKABUMI'}
                   </h3>
                   <h2 className="text-lg font-black uppercase tracking-wide">
-                    {beritaAcaraData.kop?.kecamatan || 'KECAMATAN CIKOLE'} &bull; {beritaAcaraData.kop?.kelurahan || 'KELURAHAN KEBONJATI'}
+                    {beritaAcaraData.kop?.kecamatan || `KECAMATAN ${(user?.kecamatan || 'CIKOLE').toUpperCase()}`} &bull; {beritaAcaraData.kop?.kelurahan || `KELURAHAN ${(user?.kelurahan || 'KEBONJATI').toUpperCase()}`}
                   </h2>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    {beritaAcaraData.kop?.alamat || 'Jl. Kebonjati No. 120, Kota Sukabumi, Jawa Barat 43111'} &bull; Telp: {beritaAcaraData.kop?.telepon || '(0266) 221-123'}
+                    {beritaAcaraData.kop?.alamat || `Kantor Kelurahan ${user?.kelurahan || 'Kebonjati'}, Kec. ${user?.kecamatan || 'Cikole'}, Kota Sukabumi, Jawa Barat`} &bull; Telp: {beritaAcaraData.kop?.telepon || '(0266) 221-123'}
                   </p>
                   <p className="text-[10px] text-sky-800 font-semibold mt-0.5">
                     Sistem Tata Kelola & Verifikasi Bantuan: {beritaAcaraData.kop?.portal || 'bumiwarga.online'}
@@ -2163,7 +2163,7 @@ export default function BansosPage() {
 
                 {/* PEMBUKA */}
                 <p className="text-xs text-slate-700 leading-relaxed mb-4">
-                  Pada hari ini, tanggal <strong>{beritaAcaraData.tanggal_resmi}</strong>, bertempat di Kantor Kelurahan Kebonjati, telah dilaksanakan sidang penelaahan audit dan verifikasi sanggahan lapangan mengenai ketepatan sasaran penerima Bantuan Sosial sebagai tindak lanjut atas aduan/temuan aparat lingkungan (RT/RW) dengan rincian sebagai berikut:
+                  Pada hari ini, tanggal <strong>{beritaAcaraData.tanggal_resmi}</strong>, bertempat di Kantor Kelurahan {beritaAcaraData.kop?.kelurahan?.replace(/^KELURAHAN\s+/i, '') || user?.kelurahan || 'Kebonjati'}, telah dilaksanakan sidang penelaahan audit dan verifikasi sanggahan lapangan mengenai ketepatan sasaran penerima Bantuan Sosial sebagai tindak lanjut atas aduan/temuan aparat lingkungan (RT/RW) dengan rincian sebagai berikut:
                 </p>
 
                 {/* TABEL DATA SUBJEK AUDIT */}
@@ -2183,7 +2183,7 @@ export default function BansosPage() {
                   <div className="grid grid-cols-3">
                     <span className="text-slate-600 font-medium">Wilayah Domisili</span>
                     <span className="col-span-2 text-slate-800">
-                      : RT {beritaAcaraData.sanggahan?.rt} / RW {beritaAcaraData.sanggahan?.rw}, Kelurahan Kebonjati
+                      : RT {beritaAcaraData.sanggahan?.rt} / RW {beritaAcaraData.sanggahan?.rw}, Kelurahan {beritaAcaraData.sanggahan?.kelurahan || user?.kelurahan || 'Kebonjati'}
                     </span>
                   </div>
                   <div className="grid grid-cols-3">
@@ -2254,7 +2254,7 @@ export default function BansosPage() {
 
                   <div>
                     <p className="text-slate-600 font-medium">Mengesahkan,</p>
-                    <p className="text-[11px] text-slate-500">{beritaAcaraData.pejabat_lurah?.jabatan || 'Lurah Kebonjati'}</p>
+                    <p className="text-[11px] text-slate-500">{beritaAcaraData.pejabat_lurah?.jabatan || `Lurah ${user?.kelurahan || 'Kebonjati'}`}</p>
                     <div className="h-16 flex items-center justify-center">
                       <div className="p-1 border border-slate-300 rounded bg-slate-50">
                         <QrCode size={36} className="text-slate-800" />

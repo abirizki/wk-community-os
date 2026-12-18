@@ -349,7 +349,7 @@ export default function KartuKIADigital({
                 </div>
 
                 <p className="text-[11px] text-slate-400 italic text-center">
-                  * Kartu KIA Digital ini tersinkronisasi resmi dengan Pangkalan Data Posyandu Kelurahan Kebonjati.
+                  * Kartu KIA Digital ini tersinkronisasi resmi dengan Pangkalan Data Posyandu Kelurahan {kelurahan}.
                 </p>
               </div>
 

@@ -21,6 +21,7 @@ const { LiveActivityFeedService } = require('../../packages/System/src/Telemetry
 const { ErrorTelemetryService } = require('../../packages/System/src/Telemetry/ErrorTelemetryService');
 const liveOpsService = require('../services/live_ops.service');
 const auditTrailService = require('../services/audit_trail.service');
+const demoSandboxService = require('../services/demo_sandbox.service');
 
 const router = express.Router();
 
@@ -1083,6 +1084,78 @@ router.get('/audit-logs', requireAuth, requireRole('superadmin'), async (req, re
     return res.json({ success: true, data: logs });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Gagal memuat audit logs.' });
+  }
+});
+
+// GET /api/superadmin/tenants/:kode/demo-seed - Status data Demo Sandbox per Kelurahan
+router.get('/tenants/:kode/demo-seed', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const status = await demoSandboxService.getDemoStatus(req.params.kode);
+    return res.json({ success: true, data: status });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message || 'Gagal membaca status demo sandbox.' });
+  }
+});
+
+// POST /api/superadmin/tenants/:kode/demo-seed - Injeksi Manual Paket Demo Sandbox per Kelurahan
+router.post('/tenants/:kode/demo-seed', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const result = await demoSandboxService.injectDemoData(req.params.kode);
+    liveOpsService.emitEvent({
+      severity: 'INFO',
+      module: 'demo_sandbox',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      action: 'DEMO_SEED_INJECTED',
+      summary: `Injeksi Demo Sandbox Kel. ${result.nama_kelurahan} (+${result.inserted.warga} warga, +${result.inserted.dokumen} surat)`
+    });
+    auditTrailService.record({
+      actor: req.session.user,
+      action: 'DEMO_SEED_INJECTED',
+      module: 'demo_sandbox',
+      targetId: result.kode_kelurahan,
+      kodeKelurahan: result.kode_kelurahan,
+      summary: `Injeksi data demo manual Kel. ${result.nama_kelurahan} (${result.totalRecords} total record demo aktif)`,
+      ipAddress: req.ip
+    }).catch(() => {});
+    return res.json({
+      success: true,
+      message: `Data Demo Sandbox berhasil diinjeksi untuk Kel. ${result.nama_kelurahan}.`,
+      data: result
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message || 'Gagal menginjeksi data demo.' });
+  }
+});
+
+// DELETE /api/superadmin/tenants/:kode/demo-seed - Bersihkan HANYA Data Demo Sandbox per Kelurahan (100% Aman untuk Data Riil)
+router.delete('/tenants/:kode/demo-seed', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const result = await demoSandboxService.purgeDemoData(req.params.kode);
+    liveOpsService.emitEvent({
+      severity: 'WARN',
+      module: 'demo_sandbox',
+      actor: req.session.user?.username || 'superadmin',
+      role: 'superadmin',
+      action: 'DEMO_SEED_PURGED',
+      summary: `Pembersihan Demo Sandbox Kel. ${result.nama_kelurahan} (${result.totalDeleted} record demo dihapus, data riil aman)`
+    });
+    auditTrailService.record({
+      actor: req.session.user,
+      action: 'DEMO_SEED_PURGED',
+      module: 'demo_sandbox',
+      targetId: result.kode_kelurahan,
+      kodeKelurahan: result.kode_kelurahan,
+      summary: `Purge data demo Kel. ${result.nama_kelurahan} (${result.totalDeleted} record demo dihapus)`,
+      ipAddress: req.ip
+    }).catch(() => {});
+    return res.json({
+      success: true,
+      message: `${result.totalDeleted} record Data Demo Kel. ${result.nama_kelurahan} berhasil dibersihkan. Data warga riil 100% aman.`,
+      data: result
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message || 'Gagal membersihkan data demo.' });
   }
 });
 

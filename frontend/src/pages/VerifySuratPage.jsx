@@ -81,7 +81,7 @@ export default function VerifySuratPage() {
           <div className="bg-white rounded-2xl p-12 text-center shadow-sm border border-slate-200">
             <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
             <h3 className="text-base font-semibold text-slate-800">Memvalidasi Keabsahan TTE...</h3>
-            <p className="text-sm text-slate-500 mt-1">Menghubungkan ke buku kas & tanda tangan kriptografis Kelurahan Kebonjati.</p>
+            <p className="text-sm text-slate-500 mt-1">Menghubungkan ke buku register &amp; tanda tangan kriptografis Pemerintah Kota Sukabumi.</p>
           </div>
         )}
 
@@ -97,7 +97,7 @@ export default function VerifySuratPage() {
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <strong>Hati-hati terhadap pemalsuan dokumen!</strong>
-                <p className="mt-0.5">Seluruh surat resmi yang diterbitkan oleh Pemerintah Kelurahan Kebonjati memiliki tanda tangan kriptografis unik yang tercatat di server resmi Kota Sukabumi.</p>
+                <p className="mt-0.5">Seluruh surat resmi yang diterbitkan oleh Pemerintah Kelurahan melalui BumiWarga memiliki tanda tangan kriptografis unik yang tercatat di server resmi Kota Sukabumi.</p>
               </div>
             </div>
             <Link
@@ -123,7 +123,7 @@ export default function VerifySuratPage() {
                     <CheckCircle2 className="w-3.5 h-3.5" /> TTE RESMI TERVERIFIKASI
                   </div>
                   <h2 className="text-xl font-bold leading-tight">Dokumen Asli & Sah</h2>
-                  <p className="text-xs text-emerald-100 mt-0.5">Tercatat dalam Buku Register Pelayanan Kelurahan Kebonjati</p>
+                  <p className="text-xs text-emerald-100 mt-0.5">Tercatat dalam Buku Register Pelayanan Kelurahan {doc.kelurahan || 'Kota Sukabumi'}</p>
                 </div>
               </div>
               <button
@@ -140,13 +140,13 @@ export default function VerifySuratPage() {
               <div className="text-center pb-6 border-b-2 border-slate-800 space-y-1">
                 <div className="flex items-center justify-center gap-2 text-slate-700 font-semibold text-xs tracking-wider uppercase">
                   <Building2 className="w-4 h-4 text-emerald-600" />
-                  Pemerintah Kota Sukabumi &bull; Kecamatan Cikole
+                  Pemerintah Kota Sukabumi &bull; Kecamatan {doc.kecamatan || 'Cikole'}
                 </div>
                 <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">
-                  Kelurahan Kebonjati
+                  Kelurahan {doc.kelurahan || 'Kota Sukabumi'}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                  Jl. Surya Kencana No. 42, Kebonjati, Cikole, Kota Sukabumi, Jawa Barat 43111 | Telp: (0266) 221155
+                  {doc.alamat_kelurahan || `Kantor Kelurahan ${doc.kelurahan || ''}, Kec. ${doc.kecamatan || 'Cikole'}, Kota Sukabumi, Jawa Barat`}
                 </p>
               </div>
 
@@ -194,7 +194,7 @@ export default function VerifySuratPage() {
                     <div>
                       <div className="text-xs text-slate-500">Wilayah Domisili</div>
                       <div className="font-semibold text-slate-800">
-                        RT {doc.rt || '001'} / RW {doc.rw || '001'}, Kelurahan Kebonjati, Cikole, Sukabumi
+                        RT {doc.rt || '001'} / RW {doc.rw || '001'}, Kelurahan {doc.kelurahan || '-'}, Kec. {doc.kecamatan || 'Cikole'}, Kota Sukabumi
                       </div>
                     </div>
                   </div>
@@ -229,7 +229,7 @@ export default function VerifySuratPage() {
                       Tanda Tangan Elektronik Disahkan Secara Digital
                     </div>
                     <p className="text-xs text-emerald-800">
-                      Disahkan oleh <strong>Lurah Kebonjati</strong> dengan Integritas Dokumen Terverifikasi Digital (Segel Kriptografi SHA-256).
+                      Disahkan oleh <strong>Lurah {doc.kelurahan || 'Wilayah Terkait'}</strong> dengan Integritas Dokumen Terverifikasi Digital (Segel Kriptografi SHA-256).
                     </p>
                     <div className="text-[11px] font-mono text-emerald-700 break-all pt-1">
                       SHA256: {doc.qr_code_hash || hash}
@@ -250,7 +250,7 @@ export default function VerifySuratPage() {
 
         {/* Footer */}
         <div className="mt-8 text-center text-xs text-slate-400 space-y-1">
-          <p>&copy; {new Date().getFullYear()} Pemerintah Kelurahan Kebonjati, Kecamatan Cikole, Kota Sukabumi.</p>
+          <p>&copy; {new Date().getFullYear()} Pemerintah Kelurahan {doc?.kelurahan || 'Kota Sukabumi'}, Kecamatan {doc?.kecamatan || 'Cikole'}, Kota Sukabumi.</p>
           <p>Sistem Layanan Mandiri Terpadu Bumi Warga - Jabar Pintar Digital</p>
         </div>
       </div>

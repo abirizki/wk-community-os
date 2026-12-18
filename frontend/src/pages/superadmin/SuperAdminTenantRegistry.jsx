@@ -3,7 +3,7 @@ import { api } from '../../utils/api';
 import {
   Landmark, Search, RefreshCw, Sparkles, Wrench, Eye, Edit3, CheckCircle2,
   AlertTriangle, X, Copy, Check, ChevronLeft, ChevronRight, Users, FileText,
-  Radio, RotateCcw, Building2
+  Radio, RotateCcw, Building2, FlaskConical, Trash2, DatabaseZap
 } from 'lucide-react';
 
 const STATUS_BADGE = {
@@ -32,6 +32,52 @@ export default function SuperAdminTenantRegistry() {
   const [credentialReveal, setCredentialReveal] = useState(null);
   const [copiedField, setCopiedField] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [demoModalTenant, setDemoModalTenant] = useState(null);
+  const [demoStatus, setDemoStatus] = useState(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+
+  const openDemoSandbox = async (t) => {
+    setDemoModalTenant(t);
+    setDemoStatus(null);
+    setDemoLoading(true);
+    try {
+      const res = await api.get(`/superadmin/tenants/${encodeURIComponent(t.kode_kelurahan)}/demo-seed`);
+      setDemoStatus(res.data || res);
+    } catch (err) {
+      showToast('error', err.response?.data?.message || 'Gagal membaca status Demo Sandbox.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const handleInjectDemo = async () => {
+    if (!demoModalTenant) return;
+    setDemoLoading(true);
+    try {
+      const res = await api.post(`/superadmin/tenants/${encodeURIComponent(demoModalTenant.kode_kelurahan)}/demo-seed`);
+      setDemoStatus(res.data || res);
+      showToast('success', res.message || `Paket Demo berhasil diinjeksi untuk Kel. ${demoModalTenant.nama_kelurahan}.`);
+      loadRegistry();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || 'Gagal menginjeksi data demo.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const handlePurgeDemo = async () => {
+    if (!demoModalTenant) return;
+    setDemoLoading(true);
+    try {
+      const res = await api.delete(`/superadmin/tenants/${encodeURIComponent(demoModalTenant.kode_kelurahan)}/demo-seed`);
+      showToast('success', res.message || `Data Demo Kel. ${demoModalTenant.nama_kelurahan} dibersihkan.`);
+      await openDemoSandbox(demoModalTenant);
+      loadRegistry();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || 'Gagal membersihkan data demo.');
+      setDemoLoading(false);
+    }
+  };
 
   const showToast = (type, text) => {
     setFeedback({ type, text });
@@ -409,6 +455,13 @@ export default function SuperAdminTenantRegistry() {
                           <Sparkles size={14} />
                         </button>
                         <button
+                          onClick={() => openDemoSandbox(t)}
+                          title="Demo Sandbox (Injeksi / Bersihkan Data Demo Sementara)"
+                          className="p-1.5 rounded-lg hover:bg-violet-50 text-slate-600 hover:text-violet-700 cursor-pointer"
+                        >
+                          <FlaskConical size={14} />
+                        </button>
+                        <button
                           onClick={() => handleToggleMaintenance(t)}
                           title={t.isMaintenance ? 'Matikan Maintenance' : 'Aktifkan Maintenance Kelurahan'}
                           className={`p-1.5 rounded-lg cursor-pointer ${t.isMaintenance ? 'bg-amber-100 text-amber-800' : 'hover:bg-amber-50 text-slate-600 hover:text-amber-700'}`}
@@ -541,6 +594,92 @@ export default function SuperAdminTenantRegistry() {
                 {copiedField === 'all' ? <Check size={13} /> : <Copy size={13} />} Salin Semua
               </button>
               <button onClick={() => setCredentialReveal(null)} className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer">Selesai</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal 4: Demo Sandbox per Kelurahan (Manual Inject & Safe Purge) */}
+      {demoModalTenant && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+                  <FlaskConical size={16} />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Demo Sandbox — Kel. {demoModalTenant.nama_kelurahan}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Kec. {demoModalTenant.nama_kecamatan} · Kode {demoModalTenant.kode_kelurahan}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setDemoModalTenant(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-violet-50 border border-violet-200 text-[11px] text-violet-900 leading-relaxed">
+              <strong>Aman untuk Produksi:</strong> Seluruh data demo yang diinjeksi diberi penanda khusus (<code className="font-mono">NIK/KK 9900...</code> &amp; tag <code className="font-mono">[DEMO_SANDBOX]</code>). Saat dibersihkan, <strong>hanya data demo bertag tersebut yang dihapus</strong> — data warga riil, akun pejabat, dan profil kelurahan 100% aman.
+            </div>
+
+            {demoLoading && !demoStatus ? (
+              <div className="py-6 text-center text-xs text-slate-500">Memeriksa status data demo...</div>
+            ) : demoStatus ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">Status Data Demo Aktif:</span>
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${demoStatus.hasDemoData ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-600'}`}>
+                    {demoStatus.hasDemoData ? `AKTIF (${demoStatus.totalRecords} record)` : 'BERSIH (0 record demo)'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    { label: 'KK Demo', val: demoStatus.counts?.kk || 0 },
+                    { label: 'Warga Demo', val: demoStatus.counts?.warga || 0 },
+                    { label: 'Surat Demo', val: demoStatus.counts?.dokumen || 0 },
+                    { label: 'Posyandu', val: demoStatus.counts?.posyandu || 0 },
+                    { label: 'Pengaduan', val: demoStatus.counts?.pengaduan || 0 },
+                    { label: 'Bansos', val: demoStatus.counts?.bansos || 0 }
+                  ].map(item => (
+                    <div key={item.label} className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-[10px] text-slate-500">{item.label}</div>
+                      <div className="text-base font-extrabold text-slate-900">{item.val}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={demoLoading || !demoStatus?.hasDemoData}
+                onClick={handlePurgeDemo}
+                className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <Trash2 size={14} /> Bersihkan Data Demo
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDemoModalTenant(null)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  disabled={demoLoading}
+                  onClick={handleInjectDemo}
+                  className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <DatabaseZap size={14} /> {demoLoading ? 'Memproses...' : 'Injeksi Paket Demo'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

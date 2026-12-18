@@ -104,7 +104,7 @@ export default function VerifyKkPage() {
           <div className="bg-white rounded-2xl p-12 text-center shadow-sm border border-slate-200">
             <div className="w-12 h-12 border-4 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
             <h3 className="text-base font-semibold text-slate-800">Memverifikasi Keabsahan Kartu Keluarga...</h3>
-            <p className="text-sm text-slate-500 mt-1">Menghubungkan ke pangkalan data kependudukan resmi Kelurahan Kebonjati, Kota Sukabumi.</p>
+            <p className="text-sm text-slate-500 mt-1">Menghubungkan ke pangkalan data kependudukan resmi Pemerintah Kota Sukabumi.</p>
           </div>
         )}
 
@@ -121,7 +121,7 @@ export default function VerifyKkPage() {
               <div>
                 <strong>Perhatian Keabsahan Dokumen Kependudukan!</strong>
                 <p className="mt-0.5">
-                  Seluruh Kartu Keluarga resmi yang terdaftar di lingkungan Kelurahan Kebonjati diterbitkan oleh Dinas Kependudukan dan Pencatatan Sipil serta tercatat pada buku register digital wilayah Kota Sukabumi.
+                  Seluruh Kartu Keluarga resmi yang terdaftar pada BumiWarga diterbitkan oleh Dinas Kependudukan dan Pencatatan Sipil serta tercatat pada buku register digital wilayah Kota Sukabumi.
                 </p>
               </div>
             </div>
@@ -149,7 +149,7 @@ export default function VerifyKkPage() {
                   </div>
                   <h2 className="text-xl font-bold leading-tight">Kartu Keluarga Sah & Aktif</h2>
                   <p className="text-xs text-sky-100 mt-0.5">
-                    Terdaftar di Pangkalan Data Kependudukan Pemerintah Kelurahan Kebonjati
+                    Terdaftar di Pangkalan Data Kependudukan Pemerintah Kelurahan {data.kelurahan || 'Kota Sukabumi'}
                   </p>
                 </div>
               </div>
@@ -173,7 +173,7 @@ export default function VerifyKkPage() {
                   Ringkasan Verifikasi Kartu Keluarga Digital
                 </h3>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                  Wilayah Pelayanan: Kelurahan Kebonjati, Kecamatan Sukabumi, Kota Sukabumi, Jawa Barat
+                  Wilayah Pelayanan: Kelurahan {data.kelurahan || '-'}, Kecamatan {data.kecamatan || 'Cikole'}, Kota Sukabumi, Jawa Barat
                 </p>
               </div>
 
@@ -304,7 +304,7 @@ export default function VerifyKkPage() {
 
       {/* Footer */}
       <footer className="mt-8 text-center text-xs text-slate-400">
-        &copy; {new Date().getFullYear()} Pemerintah Kelurahan Kebonjati, Kecamatan Sukabumi, Kota Sukabumi. Seluruh hak cipta dilindungi.
+        &copy; {new Date().getFullYear()} Pemerintah Kelurahan {data?.kelurahan || 'Kota Sukabumi'}, Kecamatan {data?.kecamatan || 'Cikole'}, Kota Sukabumi. Seluruh hak cipta dilindungi.
       </footer>
     </div>
   );
