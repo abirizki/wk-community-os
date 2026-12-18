@@ -15,6 +15,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (/[\\/]node_modules[\\/]leaflet[\\/]/.test(id)) {
+              return 'vendor-map';
+            }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';
             }

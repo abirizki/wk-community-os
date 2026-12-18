@@ -34,6 +34,45 @@ router.get('/kelurahan', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/wilayah/geo-legend - Data Makro Publik 33 Kelurahan (1 Kelurahan / 1 Kecamatan / 1 Kota) untuk Peta Geografis
+// Aman sesuai UU PDP: hanya mengembalikan angka agregat makro publik, bukan data pribadi warga.
+router.get('/geo-legend', requireAuth, async (req, res) => {
+  try {
+    const result = await wilayahRepository.getCommandCenterHeatmap(null);
+    const heatmap = (result?.heatmap || []).map(k => ({
+      kode_kelurahan: k.kode_kelurahan,
+      kode_kecamatan: k.kode_kecamatan,
+      nama_kelurahan: k.nama_kelurahan,
+      nama_kecamatan: k.nama_kecamatan,
+      nama_lurah: k.nama_lurah || '-',
+      jumlah_rw: Number(k.jumlah_rw || 0),
+      jumlah_rt: Number(k.jumlah_rt || 0),
+      is_pilot_hub: Boolean(k.is_pilot_hub),
+      data_provenance: k.data_provenance || (k.is_pilot_hub ? 'LIVE' : 'BASELINE'),
+      metrics: {
+        total_penduduk: Number(k.metrics?.total_penduduk || k.metrics?.total_warga || 0),
+        total_kk: Number(k.metrics?.total_kk || 0),
+        kasus_stunting: Number(k.metrics?.kasus_stunting || 0),
+        kemiskinan_ekstrem_desil_1_2: Number(k.metrics?.kemiskinan_ekstrem_desil_1_2 || 0),
+        sla_proses_surat_jam: Number(k.metrics?.sla_proses_surat_jam || 0),
+        indeks_kematangan_data: Number(k.metrics?.indeks_kematangan_data || 0)
+      }
+    }));
+
+    return res.json({
+      success: true,
+      data: {
+        kota: 'Kota Sukabumi',
+        total_kelurahan: heatmap.length,
+        kelurahan: heatmap
+      }
+    });
+  } catch (err) {
+    console.error('Error fetching geo-legend:', err);
+    return res.status(500).json({ success: false, message: 'Gagal memuat data peta wilayah.' });
+  }
+});
+
 // GET /api/wilayah/command-center - Executive Command Center Heatmap 33 Kelurahan
 router.get('/command-center', requireAuth, requireRole('superadmin', 'walikota', 'camat', 'lurah', 'admin_kelurahan', 'admin'), async (req, res) => {
   try {

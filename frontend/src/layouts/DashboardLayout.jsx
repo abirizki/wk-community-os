@@ -501,7 +501,7 @@ export default function DashboardLayout() {
       case 'admin':
         return 'Admin Kelurahan';
       case 'lurah':
-        return 'Lurah Kebonjati';
+        return user?.kelurahan ? `Lurah ${user.kelurahan}` : 'Lurah';
       case 'ketua_rw':
       case 'admin_rw':
         return 'Ketua RW';

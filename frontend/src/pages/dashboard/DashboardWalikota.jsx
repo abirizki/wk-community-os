@@ -42,6 +42,7 @@ import { FileSpreadsheet, Download, BookOpen, GraduationCap, Activity, BarChart3
 import UnifiedStatCard from '../../components/design-system/UnifiedStatCard';
 import KPIGrid from '../../components/design-system/KPIGrid';
 import AIStrategyInsightEngine from '../../components/design-system/AIStrategyInsightEngine';
+import KelurahanGeoMap from '../../components/KelurahanGeoMap';
 
 export default function DashboardWalikota() {
   const { user } = useAuth();
@@ -265,6 +266,17 @@ export default function DashboardWalikota() {
         scope={{}}
         title="Pusat Analisis Kebijakan Makro Kota Sukabumi"
         subtitle="Analisis prediktif kohort tahun depan (T+1) vs kapasitas riil layanan pendidikan, kesehatan 1000 HPK, bansos desil, dan serapan kerja"
+      />
+
+      {/* 2.3. PETA GEOSPASIAL MAKRO KOTA SUKABUMI (33 KELURAHAN · 7 KECAMATAN) */}
+      <KelurahanGeoMap
+        kelurahan={user?.kelurahan || 'Kebonjati'}
+        kecamatan={user?.kecamatan || 'Cikole'}
+        kodeKelurahan={user?.kode_kelurahan}
+        kodeKecamatan={user?.kode_kecamatan}
+        defaultScope="kota"
+        roleMode="walikota"
+        height="h-80 sm:h-96"
       />
 
       {/* 2.5. SUPER APPS BENTO GRID MEJA KERJA WALIKOTA */}

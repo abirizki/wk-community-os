@@ -48,10 +48,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { downloadReport } from '../../utils/exportHelper';
 import { Printer, FileSpreadsheet, Download, BookOpen, GraduationCap, Activity, BarChart3, Layers } from 'lucide-react';
+import KelurahanGeoMap from '../../components/KelurahanGeoMap';
 
 export default function DashboardLurah() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const activeKelurahan = user?.kelurahan || 'Kebonjati';
+  const activeKecamatan = user?.kecamatan || 'Cikole';
 
   // Loading & State
   const [loading, setLoading] = useState(true);
@@ -225,7 +228,7 @@ export default function DashboardLurah() {
       if (signTarget.mode === 'single') {
         const docId = signTarget.ids[0];
         const res = await api.patch(`/dokumen/${docId}/approve`, {
-          catatan: signerNotes || 'Disahkan dengan Tanda Tangan Elektronik oleh Lurah Kebonjati',
+          catatan: signerNotes || `Disahkan dengan Tanda Tangan Elektronik oleh Lurah ${activeKelurahan}`,
           pin: signerPin
         });
         if (res.success) {
@@ -369,7 +372,7 @@ export default function DashboardLurah() {
       id: d.id,
       nomor_registrasi: d.nomor_registrasi || `REG-${d.id}`,
       jenis_surat: d.jenis_dokumen || d.jenis_surat || 'Surat Pengantar',
-      pemohon: d.nama_pemohon || d.nik_pemohon || 'Warga Kebonjati',
+      pemohon: d.nama_pemohon || d.nik_pemohon || `Warga ${activeKelurahan}`,
       created_at: d.created_at,
       urgency: d.aging_hours > 20 ? 'urgent' : d.aging_hours > 12 ? 'sedang' : 'normal'
     }));
@@ -381,8 +384,8 @@ export default function DashboardLurah() {
       header={
         <RoleHeader
           role="lurah"
-          userName={user?.nama || 'Lurah Kebonjati'}
-          scopeLabel="Kelurahan Kebonjati, Kec. Cikole, Kota Sukabumi"
+          userName={user?.nama || `Lurah ${activeKelurahan}`}
+          scopeLabel={`Kelurahan ${activeKelurahan}, Kec. ${activeKecamatan}, Kota Sukabumi`}
           greeting="Pusat Komando & Pengesahan Eksekutif"
           onRefresh={loadLurahData}
           loading={refreshing}
@@ -453,9 +456,22 @@ export default function DashboardLurah() {
       {/* AI STRATEGY & STRATEGIC DECISION SUPPORT ENGINE (TEPAT DI BAWAH HERO & KPI) */}
       <div className="mb-6">
         <AIStrategyInsightEngine
-          scope={{ kelurahan: user?.kelurahan || 'Kebonjati' }}
+          scope={{ kelurahan: activeKelurahan }}
           title="AI Strategy: Rekomendasi Kebijakan & Daya Dukung Kelurahan"
-          subtitle="Pemetaan kohort usia sekolah (T+1), kesiapan 1000 HPK, stunting posyandu, dan graduasi desil DTKS 13 RW"
+          subtitle="Pemetaan kohort usia sekolah (T+1), kesiapan 1000 HPK, stunting posyandu, dan graduasi desil DTKS"
+        />
+      </div>
+
+      {/* PETA GEOGRAFIS INTERAKTIF MULTI-CAKUPAN (KELURAHAN / 1 KECAMATAN / 1 KOTA) */}
+      <div className="mb-6">
+        <KelurahanGeoMap
+          kelurahan={activeKelurahan}
+          kecamatan={activeKecamatan}
+          kodeKelurahan={user?.kode_kelurahan}
+          kodeKecamatan={user?.kode_kecamatan}
+          defaultScope="kelurahan"
+          roleMode="lurah"
+          height="h-72 sm:h-80"
         />
       </div>
 
@@ -465,7 +481,7 @@ export default function DashboardLurah() {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-sky-600" />
             <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-900">
-              Pintasan Meja Kerja Eksekutif Lurah Kebonjati
+              Pintasan Meja Kerja Eksekutif Lurah {activeKelurahan}
             </h3>
           </div>
           <span className="text-[11px] text-slate-500 font-mono">8 Layanan Cepat</span>
@@ -661,7 +677,7 @@ export default function DashboardLurah() {
             onClick={async () => {
               try {
                 setIsExportingLurah(true);
-                await downloadReport('/dokumen/export/register-surat', { format: 'xlsx' }, 'Register_Layanan_Kebonjati.xlsx');
+                await downloadReport('/dokumen/export/register-surat', { format: 'xlsx' }, `Register_Layanan_${activeKelurahan.replace(/\s+/g, '_')}.xlsx`);
               } catch (e) {
                 alert('Gagal mengunduh: ' + e.message);
               } finally {
@@ -694,7 +710,7 @@ export default function DashboardLurah() {
                 </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Kapasitas rombel dan kursi zonasi pendidikan di wilayah binaan Kelurahan Kebonjati terhadap total anak usia sekolah 7-18 tahun.
+                Kapasitas rombel dan kursi zonasi pendidikan di wilayah binaan Kelurahan {activeKelurahan} terhadap total anak usia sekolah 7-18 tahun.
               </p>
 
               <div className="h-48 w-full">
@@ -736,7 +752,7 @@ export default function DashboardLurah() {
                 </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Pemantauan data intervensi gizi balita penimbangan posyandu dan pendataan lansia rentan komorbid se-Kelurahan Kebonjati.
+                Pemantauan data intervensi gizi balita penimbangan posyandu dan pendataan lansia rentan komorbid se-Kelurahan {activeKelurahan}.
               </p>
 
               <div className="grid grid-cols-3 gap-3">
@@ -799,7 +815,7 @@ export default function DashboardLurah() {
                   <span>Struktur Piramida Penduduk Berdasarkan 15 Kelompok Usia BPS</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Analisis beban ketergantungan (dependency ratio) dan proyeksi angkatan kerja produktif Kelurahan Kebonjati.
+                  Analisis beban ketergantungan (dependency ratio) dan proyeksi angkatan kerja produktif Kelurahan {activeKelurahan}.
                 </p>
               </div>
               <span className="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-800 px-3 py-1 rounded-full border border-indigo-200">
@@ -1079,7 +1095,7 @@ export default function DashboardLurah() {
                       Pengesahan Tanda Tangan Elektronik (TTE)
                     </h3>
                     <p className="text-[11px] text-on-surface-variant">
-                      Otorisasi Dinas Lurah Kebonjati
+                      Otorisasi Dinas Lurah {activeKelurahan}
                     </p>
                   </div>
                 </div>

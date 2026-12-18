@@ -1493,7 +1493,7 @@ export default function DashboardKetuaRT() {
                     <h3 className="text-base font-extrabold text-slate-900">
                       Form Pendataan Warga Pendatang Baru
                     </h3>
-                    <p className="text-xs text-slate-500">Lingkungan RT {rtNomor} / RW {rwNomor} · Kelurahan Kebonjati</p>
+                    <p className="text-xs text-slate-500">Lingkungan RT {rtNomor} / RW {rwNomor} · Kelurahan {user?.kelurahan || 'Kebonjati'}</p>
                   </div>
                   <button
                     type="button"

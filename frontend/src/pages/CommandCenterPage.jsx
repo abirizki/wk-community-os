@@ -32,6 +32,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import SuperAdminTenantRegistry from './superadmin/SuperAdminTenantRegistry';
+import KelurahanGeoMap from '../components/KelurahanGeoMap';
 
 export default function CommandCenterPage() {
   const { user } = useAuth();
@@ -348,6 +349,17 @@ function ExecutiveCommandCenter() {
           </div>
         )}
       </div>
+
+      {/* 1.5 Peta Geografis Interaktif Native Leaflet (33 Kelurahan / 7 Kecamatan Kota Sukabumi) */}
+      <KelurahanGeoMap
+        kelurahan={activeTenant?.nama_kelurahan || user?.kelurahan || 'Kebonjati'}
+        kecamatan={activeTenant?.nama_kecamatan || user?.kecamatan || 'Cikole'}
+        kodeKelurahan={activeTenant?.kode_kelurahan || user?.kode_kelurahan}
+        kodeKecamatan={activeTenant?.kode_kecamatan || user?.kode_kecamatan}
+        defaultScope={user?.role === 'camat' ? 'kecamatan' : 'kota'}
+        roleMode={user?.role || 'walikota'}
+        height="h-80 sm:h-96"
+      />
 
       {/* 2. Data Analyst Storytelling Narrative Card */}
       <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant p-5 shadow-sm">

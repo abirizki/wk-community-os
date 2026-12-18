@@ -263,7 +263,7 @@ export default function DashboardWarga() {
         label: 'Pengesahan Lurah',
         status: isApproved ? 'completed' : currentStep === 'KELURAHAN' && !isRejected ? 'current' : 'pending',
         timestamp: doc.kelurahan_approved_at || null,
-        actor: 'Lurah Kebonjati (TTE)'
+        actor: `Lurah ${user?.kelurahan || 'Kebonjati'} (TTE)`
       },
       {
         key: 'SELESAI',
@@ -370,7 +370,7 @@ export default function DashboardWarga() {
 
               <p className="text-[11px] text-slate-600 flex items-center justify-center sm:justify-start gap-1">
                 <MapPin size={12} className="text-sky-700" />
-                <span>RT {user?.rt || '001'} / RW {user?.rw || '001'} &bull; Kelurahan Kebonjati</span>
+                <span>RT {user?.rt || '001'} / RW {user?.rw || '001'} &bull; Kelurahan {user?.kelurahan || 'Kebonjati'}</span>
               </p>
             </div>
           </div>
@@ -417,9 +417,9 @@ export default function DashboardWarga() {
           </h2>
           <p className="text-[11px] text-slate-600">
             {myTickets.length > 0 
-              ? `Undangan resmi bansos dapat dibawa ke Meja Penyaluran Kantor Kelurahan Kebonjati beserta KTP & KK Asli.`
+              ? `Undangan resmi bansos dapat dibawa ke Meja Penyaluran Kantor Kelurahan ${user?.kelurahan || 'Kebonjati'} beserta KTP & KK Asli.`
               : activeDocs.length > 0 
-              ? `Estimasi verifikasi surat berkisar 2-4 jam kerja sesuai SOP Pelayanan Prima Kebonjati.`
+              ? `Estimasi verifikasi surat berkisar 2-4 jam kerja sesuai SOP Pelayanan Prima Kelurahan ${user?.kelurahan || 'Kebonjati'}.`
               : `Gunakan tombol aplikasi mandiri di bawah untuk mengakses seluruh layanan administrasi kependudukan Anda.`}
           </p>
         </div>
