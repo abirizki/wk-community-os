@@ -6,6 +6,7 @@
  */
 
 const pool = require('../db/pool');
+const { buildTenantSqlFilter } = require('../middleware/tenant.middleware');
 
 class WargaRepository {
   /**
@@ -122,9 +123,15 @@ class WargaRepository {
   /**
    * Ambil daftar warga terfilter dan scoped
    */
-  async list({ rt, rw, search, limit = 20, offset = 0 } = {}) {
+  async list({ rt, rw, search, tenantScope = null, limit = 20, offset = 0 } = {}) {
     let query = 'SELECT * FROM warga WHERE 1=1';
     const params = [];
+
+    const tf = await buildTenantSqlFilter('warga', tenantScope);
+    if (tf.sql) {
+      query += tf.sql;
+      params.push(...tf.params);
+    }
 
     if (rw) {
       query += ' AND rw = ?';
@@ -149,9 +156,15 @@ class WargaRepository {
   /**
    * Hitung jumlah total warga terfilter
    */
-  async count({ rt, rw, search } = {}) {
+  async count({ rt, rw, search, tenantScope = null } = {}) {
     let query = 'SELECT COUNT(*) AS total FROM warga WHERE 1=1';
     const params = [];
+
+    const tf = await buildTenantSqlFilter('warga', tenantScope);
+    if (tf.sql) {
+      query += tf.sql;
+      params.push(...tf.params);
+    }
 
     if (rw) {
       query += ' AND rw = ?';

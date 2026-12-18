@@ -5,6 +5,7 @@
  */
 
 const pool = require('../db/pool');
+const { buildTenantSqlFilter } = require('../middleware/tenant.middleware');
 
 class BansosRepository {
   /**
@@ -228,7 +229,7 @@ class BansosRepository {
   /**
    * Ambil daftar usulan bansos ter-scope hierarki
    */
-  async list({ rt, rw, status, jenis_bansos, search, limit = 50, offset = 0 } = {}) {
+  async list({ rt, rw, status, jenis_bansos, search, tenantScope = null, limit = 50, offset = 0 } = {}) {
     try {
       let query = `
         SELECT b.*, 
@@ -240,6 +241,12 @@ class BansosRepository {
         WHERE 1=1
       `;
       const params = [];
+
+      const tf = await buildTenantSqlFilter('bansos_pengajuan', tenantScope, 'b');
+      if (tf.sql) {
+        query += tf.sql;
+        params.push(...tf.params);
+      }
 
       if (rw) {
         query += ' AND b.rw = ?';
@@ -262,8 +269,6 @@ class BansosRepository {
         params.push(`%${search}%`, `%${search}%`, `%${search}%`);
       }
 
-      query += ' ORDER BY b.created_at DESC LIMIT ? OFFSET ?';
-      params.push(String(limit), String(offset));
       const safeLimit = Math.max(1, parseInt(limit, 10) || 50);
       const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
       query += ` ORDER BY b.created_at DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`;

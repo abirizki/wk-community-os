@@ -20,6 +20,7 @@ const { RuntimeMetricsAdapter } = require('../../packages/System/src/Telemetry/R
 const { LiveActivityFeedService } = require('../../packages/System/src/Telemetry/LiveActivityFeedService');
 const { ErrorTelemetryService } = require('../../packages/System/src/Telemetry/ErrorTelemetryService');
 const liveOpsService = require('../services/live_ops.service');
+const auditTrailService = require('../services/audit_trail.service');
 
 const router = express.Router();
 
@@ -606,6 +607,15 @@ router.post('/live-ops/maintenance', requireAuth, requireRole('superadmin'), (re
     message,
     actor: req.session.user?.username || 'superadmin'
   });
+  auditTrailService.record({
+    actor: req.session.user,
+    action: enabled ? 'ENABLE_MAINTENANCE' : 'DISABLE_MAINTENANCE',
+    module: 'live_ops',
+    targetId: targetKelurahan || 'global',
+    kodeKelurahan: scope === 'kelurahan' ? targetKelurahan : null,
+    summary: `Maintenance ${scope}${targetKelurahan ? ` (${targetKelurahan})` : ''} ${enabled ? 'DIAKTIFKAN' : 'DINONAKTIFKAN'}`,
+    ipAddress: req.ip
+  }).catch(() => {});
   return res.json({ success: true, data: state });
 });
 
@@ -924,6 +934,15 @@ router.post('/tenants/:kodeKelurahan/bootstrap-admin', requireAuth, requireRole(
       action: 'BOOTSTRAP_ADMIN',
       summary: `Bootstrap Admin Kelurahan ${kelurahan.nama_kelurahan} (${finalUsername}) berhasil dibuat`
     });
+    auditTrailService.record({
+      actor: req.session.user,
+      action: 'BOOTSTRAP_ADMIN',
+      module: 'tenant_onboarding',
+      targetId: created.id || finalUsername,
+      kodeKelurahan: kelurahan.kode_kelurahan,
+      summary: `Bootstrap Admin Kelurahan ${kelurahan.nama_kelurahan} (${finalUsername})`,
+      ipAddress: req.ip
+    }).catch(() => {});
 
     return res.status(201).json({
       success: true,
@@ -983,6 +1002,15 @@ router.post('/users/:id/revoke-session', requireAuth, requireRole('superadmin'),
       action: 'REVOKE_SESSION',
       summary: `Force Logout ${target.username} (${revokedCount} sesi aktif diputus)`
     });
+    auditTrailService.record({
+      actor: req.session.user,
+      action: 'REVOKE_SESSION',
+      module: 'iam_security',
+      targetId: target.id,
+      kodeKelurahan: target.kode_kelurahan || null,
+      summary: `Force Logout '${target.username}' (${revokedCount} sesi diputus)`,
+      ipAddress: req.ip
+    }).catch(() => {});
     return res.json({
       success: true,
       message: `${revokedCount} sesi aktif untuk '${target.username}' berhasil diputus.`,
@@ -1016,6 +1044,15 @@ router.post('/users/:id/generate-reset-password', requireAuth, requireRole('supe
       action: 'RESET_PASSWORD',
       summary: `Password '${target.username}' direset & ${revokedCount} sesi diputus`
     });
+    auditTrailService.record({
+      actor: req.session.user,
+      action: 'RESET_PASSWORD',
+      module: 'iam_security',
+      targetId: target.id,
+      kodeKelurahan: target.kode_kelurahan || null,
+      summary: `Reset password '${target.username}' & ${revokedCount} sesi diputus`,
+      ipAddress: req.ip
+    }).catch(() => {});
 
     return res.json({
       success: true,
@@ -1029,6 +1066,23 @@ router.post('/users/:id/generate-reset-password', requireAuth, requireRole('supe
     });
   } catch (err) {
     return res.status(400).json({ success: false, message: err.message || 'Gagal mereset password.' });
+  }
+});
+
+// GET /api/superadmin/audit-logs - Daftar Audit Trail Persisten MySQL (UU PDP & SPBE)
+router.get('/audit-logs', requireAuth, requireRole('superadmin'), async (req, res) => {
+  try {
+    const { kode_kelurahan, module: mod, action, limit = 50, offset = 0 } = req.query;
+    const logs = await auditTrailService.list({
+      kodeKelurahan: kode_kelurahan || null,
+      module: mod || null,
+      action: action || null,
+      limit,
+      offset
+    });
+    return res.json({ success: true, data: logs });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Gagal memuat audit logs.' });
   }
 });
 

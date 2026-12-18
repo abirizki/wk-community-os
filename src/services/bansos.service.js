@@ -5,6 +5,7 @@
  */
 
 const bansosRepository = require('../repositories/bansos.repository');
+const { resolveTenantScope } = require('../middleware/tenant.middleware');
 const wargaRepository = require('../repositories/warga.repository');
 const notifikasiRepository = require('../repositories/notifikasi.repository');
 
@@ -108,7 +109,8 @@ class BansosService {
       jenis_bansos: query.jenis_bansos || null,
       search: query.search || '',
       limit: parseInt(query.limit, 10) || 50,
-      offset: parseInt(query.offset, 10) || 0
+      offset: parseInt(query.offset, 10) || 0,
+      tenantScope: resolveTenantScope(currentUser)
     };
 
     if (role === 'ketua_rt') {

@@ -4,6 +4,7 @@
  */
 
 const pool = require('../db/pool');
+const { buildTenantSqlFilter } = require('../middleware/tenant.middleware');
 
 class PengaduanRepository {
   /**
@@ -41,7 +42,7 @@ class PengaduanRepository {
    * @param {Object} filter
    * @returns {Promise<Array>}
    */
-  async list({ rt, rw } = {}) {
+  async list({ rt, rw, tenantScope = null } = {}) {
     let query = `
       SELECT p.*, w.nama AS nama_pelapor, w.rt, w.rw, w.no_telepon AS telepon_pelapor
       FROM pengaduan p
@@ -49,6 +50,12 @@ class PengaduanRepository {
       WHERE 1=1
     `;
     const params = [];
+
+    const tf = await buildTenantSqlFilter('warga', tenantScope, 'w');
+    if (tf.sql) {
+      query += tf.sql;
+      params.push(...tf.params);
+    }
     if (rw) {
       query += ' AND w.rw = ?';
       params.push(rw);

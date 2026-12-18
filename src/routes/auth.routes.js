@@ -9,6 +9,8 @@ const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 const userRepository = require('../repositories/user.repository');
+const wilayahRepository = require('../repositories/wilayah.repository');
+const auditTrailService = require('../services/audit_trail.service');
 const pool = require('../db/pool');
 const { STANDARD_ACCOUNTS } = require('../db/auto_patch');
 
@@ -511,6 +513,38 @@ router.post('/login', async (req, res) => {
       resolvedKelurahan = user.kelurahan;
     }
 
+    // Resolusi kode_kelurahan & kode_kecamatan multi-tenant yang presisi (dari DB users/warga/wilayah)
+    let resolvedKodeKelurahan = (user && user.kode_kelurahan) || (identifiedWarga && identifiedWarga.kode_kelurahan) || null;
+    let resolvedKodeKecamatan = (user && user.kode_kecamatan) || (identifiedWarga && identifiedWarga.kode_kecamatan) || null;
+    if (!resolvedKodeKelurahan && assignedRole !== 'superadmin' && assignedRole !== 'walikota') {
+      try {
+        const allKel = await wilayahRepository.getAllKelurahan();
+        const matchKel = (allKel || []).find(k =>
+          String(k.nama_kelurahan || '').toLowerCase() === String(resolvedKelurahan || '').toLowerCase()
+        );
+        if (matchKel) {
+          resolvedKodeKelurahan = matchKel.kode_kelurahan;
+          resolvedKodeKecamatan = resolvedKodeKecamatan || matchKel.kode_kecamatan;
+        }
+      } catch (_e) {
+        // Fallback ke default Kebonjati jika lookup wilayah gagal
+      }
+      if (!resolvedKodeKelurahan) {
+        resolvedKodeKelurahan = resolvedKelurahan === 'Cikole' ? '32.72.03.1001' : '32.72.03.1004';
+      }
+      if (!resolvedKodeKecamatan) {
+        resolvedKodeKecamatan = '32.72.03';
+      }
+    } else if (resolvedKodeKelurahan && !resolvedKelurahan) {
+      try {
+        const kelObj = await wilayahRepository.getKelurahanByKode(resolvedKodeKelurahan);
+        if (kelObj) {
+          resolvedKelurahan = kelObj.nama_kelurahan;
+          resolvedKodeKecamatan = resolvedKodeKecamatan || kelObj.kode_kecamatan;
+        }
+      } catch (_e) {}
+    }
+
     const userData = {
       id: user ? user.id : 0,
       username: user ? user.username : activeNik,
@@ -521,6 +555,8 @@ router.post('/login', async (req, res) => {
       kelurahan: resolvedKelurahan,
       kecamatan: (officialRoleInfo && officialRoleInfo.kecamatan) || (identifiedWarga && identifiedWarga.kecamatan) || 'Cikole',
       kota: (officialRoleInfo && officialRoleInfo.kota) || (identifiedWarga && identifiedWarga.kota) || 'Kota Sukabumi',
+      kode_kelurahan: resolvedKodeKelurahan,
+      kode_kecamatan: resolvedKodeKecamatan,
       no_kk,
       is_family_account: isFamilyAccount,
       active_nik: activeNik,
@@ -539,7 +575,7 @@ router.post('/login', async (req, res) => {
 
     req.session.user = userData;
 
-    // Catat log audit login secara aman
+    // Catat log audit login secara aman (MySQL persistent audit_logs)
     try {
       if (user && user.id && !isFallbackAccount) {
         await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
@@ -547,6 +583,15 @@ router.post('/login', async (req, res) => {
       if (identifiedWarga && identifiedWarga.id) {
         await pool.execute('UPDATE warga SET last_login_at = NOW(), login_method = ? WHERE id = ?', [loginMethod, identifiedWarga.id]);
       }
+      auditTrailService.record({
+        actor: userData,
+        action: 'LOGIN',
+        module: 'auth',
+        targetId: userData.id || userData.username,
+        kodeKelurahan: userData.kode_kelurahan,
+        summary: `Login berhasil (${userData.role}) wilayah ${userData.kelurahan}`,
+        ipAddress: req.ip
+      }).catch(() => {});
     } catch (logErr) {}
 
     return res.json({

@@ -36,8 +36,13 @@ class UserRepository {
    */
   async findByUsername(username) {
     try {
+      const cols = await this.getUserColumns();
+      const extraTenant = (cols.has('kode_kecamatan') && cols.has('kode_kelurahan'))
+        ? ', kode_kecamatan, kode_kelurahan'
+        : '';
+      const extraPwd = cols.has('must_change_password') ? ', must_change_password' : '';
       const [rows] = await pool.execute(
-        'SELECT id, username, password_hash, nama, role, rt, rw, status, created_at, nama_posyandu, jabatan, nomor_sk FROM users WHERE username = ?',
+        `SELECT id, username, password_hash, nama, role, rt, rw, status, created_at, nama_posyandu, jabatan, nomor_sk${extraTenant}${extraPwd} FROM users WHERE username = ?`,
         [username]
       );
       return rows.length > 0 ? rows[0] : null;
@@ -65,8 +70,12 @@ class UserRepository {
    */
   async findById(id) {
     try {
+      const cols = await this.getUserColumns();
+      const extraTenant = (cols.has('kode_kecamatan') && cols.has('kode_kelurahan'))
+        ? ', kode_kecamatan, kode_kelurahan'
+        : '';
       const [rows] = await pool.execute(
-        'SELECT id, username, nama, role, rt, rw, status, created_at, nama_posyandu, jabatan, nomor_sk FROM users WHERE id = ?',
+        `SELECT id, username, nama, role, rt, rw, status, created_at, nama_posyandu, jabatan, nomor_sk${extraTenant} FROM users WHERE id = ?`,
         [id]
       );
       return rows.length > 0 ? rows[0] : null;

@@ -7,6 +7,7 @@
 
 const bcrypt = require('bcryptjs');
 const wargaRepository = require('../repositories/warga.repository');
+const { resolveTenantScope } = require('../middleware/tenant.middleware');
 const userRepository = require('../repositories/user.repository');
 
 class WargaService {
@@ -63,18 +64,22 @@ class WargaService {
       targetRW = currentUser.rw;
     }
 
+    const tenantScope = resolveTenantScope(currentUser);
+
     const items = await wargaRepository.list({
       limit: parseInt(limit, 10) || 20,
       offset: parseInt(offset, 10) || 0,
       search: search.trim(),
       rt: targetRT,
-      rw: targetRW
+      rw: targetRW,
+      tenantScope
     });
 
     const total = await wargaRepository.count({
       search: search.trim(),
       rt: targetRT,
-      rw: targetRW
+      rw: targetRW,
+      tenantScope
     });
 
     return {

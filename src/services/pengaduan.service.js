@@ -4,6 +4,7 @@
  */
 
 const pengaduanRepository = require('../repositories/pengaduan.repository');
+const { resolveTenantScope } = require('../middleware/tenant.middleware');
 
 class PengaduanService {
   /**
@@ -68,7 +69,9 @@ class PengaduanService {
    * @returns {Promise<Array>}
    */
   async getAll(currentUser = {}) {
-    const filters = {};
+    const filters = {
+      tenantScope: resolveTenantScope(currentUser)
+    };
     if (currentUser.role === 'ketua_rt') {
       filters.rt = currentUser.rt;
       filters.rw = currentUser.rw || '001';

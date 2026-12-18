@@ -165,6 +165,10 @@ if (sessionStore) {
 
 app.use(session(sessionConfig));
 
+// Multi-Tenant Scope Guard (attaches req.tenantScope & blocks cross-tenant query spoofing)
+const { attachTenantScope } = require('./src/middleware/tenant.middleware');
+app.use('/api', attachTenantScope);
+
 // ==========================================
 // API ROUTES CONFIGURATION
 // ==========================================

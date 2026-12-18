@@ -5,6 +5,7 @@
  */
 
 const pool = require('../db/pool');
+const { buildTenantSqlFilter } = require('../middleware/tenant.middleware');
 
 class DokumenRepository {
   /**
@@ -226,7 +227,7 @@ class DokumenRepository {
   /**
    * Ambil daftar permohonan surat berdasar filter dan hierarki kewilayahan
    */
-  async list({ rt, rw, status, approval_step, limit = 50, offset = 0 } = {}) {
+  async list({ rt, rw, status, approval_step, tenantScope = null, limit = 50, offset = 0 } = {}) {
     try {
       let query = `
         SELECT d.*, 
@@ -253,6 +254,12 @@ class DokumenRepository {
         WHERE 1=1
       `;
       const params = [];
+
+      const tf = await buildTenantSqlFilter('dokumen_request', tenantScope, 'd');
+      if (tf.sql) {
+        query += tf.sql;
+        params.push(...tf.params);
+      }
 
       if (rw) {
         query += ' AND (d.rw = ? OR (d.rw IS NULL AND w.rw = ?))';

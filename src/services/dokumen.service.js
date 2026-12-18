@@ -6,6 +6,7 @@
 
 const pool = require('../db/pool');
 const dokumenRepository = require('../repositories/dokumen.repository');
+const { resolveTenantScope } = require('../middleware/tenant.middleware');
 const notifikasiRepository = require('../repositories/notifikasi.repository');
 const bansosRepository = require('../repositories/bansos.repository');
 const wargaRepository = require('../repositories/warga.repository');
@@ -347,7 +348,8 @@ class DokumenService {
       status: query.status || null,
       approval_step: query.approval_step || null,
       limit: parseInt(query.limit, 10) || 50,
-      offset: parseInt(query.offset, 10) || 0
+      offset: parseInt(query.offset, 10) || 0,
+      tenantScope: resolveTenantScope(currentUser)
     };
 
     if (role === 'ketua_rt') {
