@@ -105,7 +105,7 @@ export default function KelurahanGeoMap({
   const markersLayerRef = useRef(null);
 
   const [scopeMode, setScopeMode] = useState(defaultScope);
-  const [basemap, setBasemap] = useState('voyager'); // 'voyager' | 'satellite'
+  const [basemap, setBasemap] = useState('street'); // 'street' | 'topo' | 'satellite'
   const [metricMode, setMetricMode] = useState(
     ['walikota', 'camat'].includes(roleMode) ? 'stunting' : 'wilayah'
   );
@@ -175,13 +175,12 @@ export default function KelurahanGeoMap({
       scrollWheelZoom: false
     });
 
-    // CartoDB Voyager (CDN-backed, bebas blokir 403 OSM Tile Policy & tampilan peta bersih modern)
+    // Esri ArcGIS Online Public Basemap (100% gratis tanpa API key, bebas blokir 403 & bebas pesan "API key required")
     tileLayerRef.current = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       {
-        subdomains: 'abcd',
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        maxZoom: 20
+        attribution: 'Tiles &copy; Esri &mdash; Sumber: Esri, HERE, Garmin, OpenStreetMap',
+        maxZoom: 19
       }
     ).addTo(map);
 
@@ -196,22 +195,29 @@ export default function KelurahanGeoMap({
     };
   }, []);
 
-  // Switch basemap dynamically (Carto Voyager / Esri Satellite)
+  // Switch basemap dynamically (Esri Street / Esri Topo / Esri Satellite — all 100% free & keyless)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
     }
-    const layer = basemap === 'satellite'
-      ? L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          { attribution: 'Tiles &copy; Esri', maxZoom: 19 }
-        )
-      : L.tileLayer(
-          'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-          { subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 20 }
-        );
+    const urlMap = {
+      street: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        attr: 'Tiles &copy; Esri &mdash; Sumber: Esri, HERE, Garmin, OpenStreetMap'
+      },
+      topo: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        attr: 'Tiles &copy; Esri &mdash; Topografi & Batas Wilayah'
+      },
+      satellite: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attr: 'Tiles &copy; Esri &mdash; Citra Satelit'
+      }
+    };
+    const cfg = urlMap[basemap] || urlMap.street;
+    const layer = L.tileLayer(cfg.url, { attribution: cfg.attr, maxZoom: 19 });
     layer.addTo(map);
     tileLayerRef.current = layer;
   }, [basemap]);
@@ -338,14 +344,21 @@ export default function KelurahanGeoMap({
             <option value="sla">Warna: Kecepatan SLA</option>
           </select>
 
-          {/* Basemap Switcher (Peta Jalan / Satelit) */}
+          {/* Basemap Switcher (Peta Jalan / Topografi / Satelit) */}
           <div className="inline-flex rounded-xl bg-slate-200/70 p-0.5 text-[11px] font-semibold">
             <button
               type="button"
-              onClick={() => setBasemap('voyager')}
-              className={`px-2 py-1 rounded-lg transition cursor-pointer ${basemap === 'voyager' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+              onClick={() => setBasemap('street')}
+              className={`px-2 py-1 rounded-lg transition cursor-pointer ${basemap === 'street' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
               Peta
+            </button>
+            <button
+              type="button"
+              onClick={() => setBasemap('topo')}
+              className={`px-2 py-1 rounded-lg transition cursor-pointer ${basemap === 'topo' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Topo
             </button>
             <button
               type="button"
