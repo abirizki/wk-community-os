@@ -31,6 +31,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import KelurahanGeoMap from '../components/KelurahanGeoMap';
 
 const numberFormat = new Intl.NumberFormat('id-ID');
 const periods = [
@@ -220,14 +221,14 @@ export default function AnalyticsDashboardPage() {
       }
       const nextSources = {};
 
-      results.forEach((result, index) => {
-        const key = keys[index];
-        if (result.status === 'fulfilled' && result.value?.success) {
+      keys.forEach((key, index) => {
+        const result = results[index];
+        if (result && result.status === 'fulfilled' && result.value?.success) {
           nextSources[key] = { data: result.value.data, error: null };
         } else {
-          const error = result.status === 'rejected'
+          const error = result?.status === 'rejected'
             ? result.reason?.message
-            : result.value?.message;
+            : result?.value?.message;
           nextSources[key] = {
             data: null,
             error: error || 'Respons data tidak valid.',
@@ -1424,7 +1425,16 @@ export default function AnalyticsDashboardPage() {
     : activeTab === 'penduduk'
       ? renderPopulation()
       : activeTab === 'wilayah'
-        ? renderArea()
+        ? (
+          <div className="space-y-5">
+            <KelurahanGeoMap
+              kelurahan={user?.kelurahan || 'Kebonjati'}
+              kecamatan={user?.kecamatan || 'Cikole'}
+              rwStats={comparisonRows}
+            />
+            {renderArea()}
+          </div>
+        )
         : renderStrategies();
 
   return (

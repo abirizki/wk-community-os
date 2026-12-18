@@ -26,6 +26,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import KelurahanGeoMap from '../components/KelurahanGeoMap';
 
 export default function DayaDukungPage() {
   const { user } = useAuth();
@@ -297,6 +298,17 @@ export default function DayaDukungPage() {
         )}
       </div>
 
+      {/* Peta Geografis Interaktif OpenStreetMap (Gratis Tanpa API Key) */}
+      <KelurahanGeoMap
+        kelurahan={user?.kelurahan || 'Kebonjati'}
+        kecamatan={user?.kecamatan || 'Cikole'}
+        facilities={[
+          ...(pendidikanData?.items || []),
+          ...(kesehatanData?.items || [])
+        ]}
+        height="h-64"
+      />
+
       {/* Super Apps Bento Option Grid (Mobile-First Carrying Capacity Hub) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -540,7 +552,7 @@ export default function DayaDukungPage() {
             <div className="p-5 border-b border-outline-variant/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
                 <h3 className="text-base font-bold text-on-surface">Direktori Fasilitas Pendidikan Kelurahan</h3>
-                <p className="text-xs text-on-surface-variant">PAUD, SD, SMP, SMA/SMK di wilayah Kebonjati</p>
+                <p className="text-xs text-on-surface-variant">PAUD, SD, SMP, SMA/SMK di wilayah Kelurahan {user?.kelurahan || 'Anda'}</p>
               </div>
 
               <div className="flex items-center gap-3 w-full sm:w-auto">

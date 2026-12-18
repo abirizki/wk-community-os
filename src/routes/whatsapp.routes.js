@@ -8,6 +8,7 @@ const express = require('express');
 const { requireAuth, requireRole } = require('../middleware/auth.middleware');
 const whatsappService = require('../services/whatsapp.service');
 const liveOpsService = require('../services/live_ops.service');
+const auditTrailService = require('../services/audit_trail.service');
 const pool = require('../db/pool');
 
 const router = express.Router();
@@ -177,10 +178,13 @@ router.get('/recipients', requireAuth, requireRole('superadmin', 'admin_keluraha
   }
 });
 
-// POST /api/whatsapp/broadcast-kelurahan - Platform Broadcast khusus SuperAdmin (Onboarding / Maintenance / Pengumuman)
-router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin'), async (req, res) => {
+// POST /api/whatsapp/broadcast-kelurahan - Broadcast Multi-Penerima (SuperAdmin lintas wilayah, Admin Kelurahan/Lurah/RW terkunci ke wilayahnya)
+router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin', 'admin_kelurahan', 'admin', 'lurah', 'ketua_rw'), async (req, res) => {
   try {
+    const user = req.session.user || {};
+    const isSuper = user.role === 'superadmin';
     const { recipients = [], message, event_type = 'PLATFORM_BROADCAST', kelurahan_label = 'Lintas Kelurahan' } = req.body || {};
+    const effectiveKelLabel = isSuper ? kelurahan_label : `Kel. ${user.kelurahan || 'Wilayah Anda'}`;
     if (!message || !String(message).trim()) {
       return res.status(400).json({ success: false, message: 'Isi pesan broadcast wajib diisi.' });
     }
@@ -198,7 +202,7 @@ router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin'), asyn
         const resItem = await whatsappService.dispatchMessage({
           phone: r.phone,
           message: String(message),
-          nama: r.nama || r.kelurahan || 'Admin Kelurahan',
+          nama: r.nama || r.kelurahan || 'Warga / Aparatur',
           eventType: event_type,
           isBroadcast: batch.length > 1
         });
@@ -213,12 +217,22 @@ router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin'), asyn
     liveOpsService.emitEvent({
       severity: failed > 0 ? 'WARN' : 'SUCCESS',
       module: 'whatsapp_gateway',
-      actor: req.session.user?.username || 'superadmin',
-      role: 'superadmin',
-      kelurahan: kelurahan_label,
-      action: 'PLATFORM_BROADCAST',
-      summary: `WA Broadcast (${event_type}) ke ${kelurahan_label}: ${sent} terkirim, ${failed} gagal`
+      actor: user.username || 'admin',
+      role: user.role || 'admin_kelurahan',
+      kelurahan: effectiveKelLabel,
+      action: 'KELURAHAN_BROADCAST',
+      summary: `WA Broadcast (${event_type}) ke ${effectiveKelLabel}: ${sent} terkirim, ${failed} gagal`
     });
+
+    auditTrailService.record({
+      actor: user,
+      action: 'WHATSAPP_BROADCAST',
+      module: 'whatsapp',
+      targetId: effectiveKelLabel,
+      kodeKelurahan: user.kode_kelurahan || null,
+      summary: `Broadcast WA (${event_type}) ke ${batch.length} nomor (${effectiveKelLabel}): ${sent} terkirim, ${failed} gagal`,
+      ipAddress: req.ip
+    }).catch(() => {});
 
     return res.json({
       success: true,

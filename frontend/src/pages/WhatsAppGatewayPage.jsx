@@ -1,24 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  MessageSquare,
-  Send,
-  Smartphone,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  Clock,
-  ShieldCheck,
-  FileCheck2,
-  Gift,
-  HeartPulse,
-  Radio,
-  Copy,
-  ExternalLink,
-  MessageCircle,
-  Hash,
-  Activity
+  MessageSquare, Send, CheckCircle2, AlertTriangle, RefreshCw, Clock,
+  ShieldCheck, Radio, Users, Search, Megaphone, FileCheck2, Gift, HeartPulse, X
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import SuperAdminWhatsAppHub from './superadmin/SuperAdminWhatsAppHub';
@@ -31,462 +15,393 @@ export default function WhatsAppGatewayPage() {
   return <RoleWhatsAppGatewayPage />;
 }
 
+const BUILD_KELURAHAN_TEMPLATE = (type, kelName) => {
+  const kel = kelName || 'Kelurahan Anda';
+  if (type === 'surat') {
+    return `🏛️ *LAYANAN SURAT KELURAHAN ${kel.toUpperCase()}*\n\nYth. Bpk/Ibu Warga,\n\nPermohonan surat keterangan Anda telah disetujui dan disahkan secara digital oleh Lurah ${kel}.\nSilakan unduh surat resmi Anda melalui menu *Layanan Surat* di aplikasi BumiWarga.\n\n_Pemerintah Kelurahan ${kel} — BumiWarga_`;
+  }
+  if (type === 'bansos') {
+    return `🎁 *PEMBERITAHUAN BANTUAN SOSIAL — KEL. ${kel.toUpperCase()}*\n\nYth. Bpk/Ibu Penerima Manfaat,\n\nPenyaluran bantuan sosial wilayah Kelurahan ${kel} akan dilaksanakan sesuai jadwal RW setempat.\nHarap membawa KTP-el asli dan Kartu Keluarga saat pengambilan.\n\n_Kelurahan ${kel} — BumiWarga_`;
+  }
+  if (type === 'posyandu') {
+    return `🩺 *PENGINGAT JADWAL POSYANDU — KEL. ${kel.toUpperCase()}*\n\nYth. Bpk/Ibu Warga,\n\nJangan lewatkan jadwal penimbangan balita, vitamin A, dan pemeriksaan kesehatan lansia di Posyandu RW setempat pekan ini.\n\n_Kader Posyandu & Kelurahan ${kel}_`;
+  }
+  return `📢 *PENGUMUMAN RESMI KELURAHAN ${kel.toUpperCase()}*\n\nYth. Pengurus RT/RW & Warga Kelurahan ${kel},\n\n[Tuliskan pengumuman atau himbauan wilayah Anda di sini]\n\n_Pemerintah Kelurahan ${kel} — BumiWarga_`;
+};
+
 function RoleWhatsAppGatewayPage() {
   const { user } = useAuth();
+  const kelurahanName = user?.kelurahan || 'Kelurahan Anda';
+
   const [gatewayStatus, setGatewayStatus] = useState({
     provider: 'SIMULATOR',
     is_connected: true,
-    sender_number: '0812-2223-2026 (Official Kelurahan)',
+    sender_number: '-',
     total_sent_today: 0,
     quota_remaining: 'UNLIMITED_SANDBOX'
   });
   const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [probing, setProbing] = useState(false);
+  const [loadingAudience, setLoadingAudience] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
-  // Form State
-  const [recipientPhone, setRecipientPhone] = useState('081234567890');
-  const [recipientNama, setRecipientNama] = useState('Budi Santoso');
-  const [selectedTemplate, setSelectedTemplate] = useState('surat');
-  const [messageText, setMessageText] = useState('');
+  // Audience Picker & Broadcast Composer
+  const [audienceGroup, setAudienceGroup] = useState('rtrw');
+  const [filterRw, setFilterRw] = useState(user?.rw || '');
+  const [filterRt, setFilterRt] = useState('');
+  const [phonesInput, setPhonesInput] = useState('');
+  const [recipientLabel, setRecipientLabel] = useState('Pengurus RT/RW');
+  const [selectedTemplate, setSelectedTemplate] = useState('pengumuman');
+  const [messageText, setMessageText] = useState(() => BUILD_KELURAHAN_TEMPLATE('pengumuman', kelurahanName));
+  const [logSearch, setLogSearch] = useState('');
 
-  // Presets
-  const templates = {
-    surat: `🏛️ *LAYANAN SURAT KELURAHAN BUMI WARGA*\n\nYth. Bpk/Ibu *Budi Santoso*,\n\nKabar baik! Permohonan surat keterangan Anda telah disetujui dan disahkan oleh Lurah:\n\n📄 *Jenis Surat:* Surat Keterangan Tidak Mampu (SKTM)\n🔢 *Nomor Surat:* 470/08/SKTM/KBJ/2026\n🔐 *Validasi TTE QR:* 9f86d081884c7d65...\n\nDokumen resmi siap diunduh secara mandiri:\n🌐 https://bumiwarga.sukabumikota.go.id/dashboard/dokumen\n\n_Terima kasih telah menggunakan Layanan Digital Mandiri Warga._\n_Pemerintah Kelurahan Kebonjati, Kota Sukabumi_`,
-    bansos: `🎁 *PEMBERITAHUAN BANTUAN SOSIAL (BANSOS)*\n\nYth. Bpk/Ibu *Budi Santoso*,\n\nKeluarga Anda terdaftar sebagai penerima manfaat bantuan sosial:\n\n📦 *Program Bansos:* PKH Triwulan III\n💰 *Nominal Bantuan:* Rp 750.000\n📅 *Jadwal Penyerahan:* Jumat, 09:30 WIB\n📍 *Lokasi Pengambilan:* Balai RW 001 Kelurahan Kebonjati\n\nHarap membawa KTP-el asli dan Kartu Keluarga saat pengambilan.\n_Sistem Informasi Kesejahteraan Sosial - Bumi Warga Enterprise_`,
-    pengaduan: `📢 *PEMBARUAN STATUS PENGADUAN WARGA*\n\nYth. Bpk/Ibu *Budi Santoso*,\n\nLaporan pengaduan Anda dengan nomor tiket:\n🔖 *Tiket:* #ADUAN-2026-0042\n⚙️ *Status Terbaru:* *DALAM TINDAK LANJUT*\n\n📝 *Tindak Lanjut Petugas:*\n"Petugas seksi kebersihan telah meninjau lokasi penumpukan sampah di Jl. Kebonjati RT 001 dan armada pengangkut sedang menuju lokasi."\n\n_Pusat Pengaduan & Ketertiban Wilayah Kelurahan_`,
-    posyandu: `🩺 *PENGINGAT JADWAL POSYANDU KELURAHAN*\n\nYth. Bpk/Ibu *Budi Santoso*,\n\nJangan lewatkan jadwal pemeriksaan kesehatan rutin keluarga Anda:\n🏥 *Posyandu:* Posyandu Melati RW 001\n📍 *Wilayah:* RT 001 / RW 001\n🗓️ *Hari/Tanggal:* Sabtu, 08:30 - 11:30 WIB\n\nLayanan: Penimbangan balita, pemberian vitamin A, dan pemeriksaan tensi/gula darah lansia.\n_Kader Kesehatan Kelurahan Kebonjati - Jabar Pintar Digital_`
+  const showToast = (type, text) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback(null), 5000);
   };
 
-  useEffect(() => {
-    setMessageText(templates[selectedTemplate]);
-  }, [selectedTemplate]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const [statusRes, logsRes] = await Promise.allSettled([
         api.get('/whatsapp/status'),
-        api.get('/whatsapp/logs?limit=20')
+        api.get('/whatsapp/logs?limit=30')
       ]);
-
-      if (statusRes.status === 'fulfilled' && statusRes.value?.data) {
-        setGatewayStatus(statusRes.value.data);
-      }
-      if (logsRes.status === 'fulfilled' && logsRes.value?.data) {
-        setLogs(logsRes.value.data);
-      }
-    } catch (e) {
-      console.warn('Gagal memuat data WhatsApp gateway:', e.message);
+      if (statusRes.status === 'fulfilled' && statusRes.value?.data) setGatewayStatus(statusRes.value.data);
+      if (logsRes.status === 'fulfilled' && logsRes.value?.data) setLogs(logsRes.value.data);
+    } catch (_e) {
+      // ignore
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
-  const handleSendTest = async (e) => {
-    e.preventDefault();
-    setSending(true);
-    setErrorMsg('');
-    setSuccessMsg('');
-
+  const handleVerifyConnection = async () => {
+    setProbing(true);
     try {
-      const res = await api.post('/whatsapp/send-test', {
-        phone: recipientPhone,
-        target_nama: recipientNama,
-        message: messageText,
-        event_type: selectedTemplate === 'surat' ? 'SURAT_SELESAI' :
-                    selectedTemplate === 'bansos' ? 'BANSOS_PENYERAHAN' :
-                    selectedTemplate === 'pengaduan' ? 'PENGADUAN_UPDATE' : 'POSYANDU_JADWAL'
-      });
+      const res = await api.post('/whatsapp/verify-connection', {});
+      const d = res?.data?.data || res?.data || {};
+      if (d.connected) {
+        showToast('success', `${d.provider} TERHUBUNG (${d.device_status || 'OK'}) — ${d.detail || ''}`);
+      } else {
+        showToast('error', `${d.provider || 'Gateway'} belum terhubung: ${d.detail || 'Periksa konfigurasi'}`);
+      }
+      fetchData();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || err.message || 'Gagal menguji koneksi gateway.');
+    } finally {
+      setProbing(false);
+    }
+  };
 
-      if (res?.success) {
-        setSuccessMsg(`Pesan WhatsApp berhasil dikirim ke ${res.data.target_phone}!`);
-        fetchData();
+  const handleLoadAudience = async () => {
+    setLoadingAudience(true);
+    try {
+      const qs = new URLSearchParams({ group: audienceGroup, limit: '50' });
+      if (filterRw.trim()) qs.set('rw', filterRw.trim());
+      if (filterRt.trim()) qs.set('rt', filterRt.trim());
+      const res = await api.get(`/whatsapp/recipients?${qs.toString()}`);
+      const d = res?.data?.data || res?.data || {};
+      const list = d.recipients || [];
+      if (list.length === 0) {
+        showToast('error', `Belum ada nomor WA valid pada kelompok tersebut di Kel. ${kelurahanName}.`);
+      } else {
+        setPhonesInput(list.map(r => r.phone).join(', '));
+        const labelMap = { aparatur: 'Pejabat & Tiga Pilar', rtrw: 'Pengurus RT/RW', posyandu: 'Kader Posyandu', warga: 'Warga Kelurahan' };
+        setRecipientLabel(labelMap[audienceGroup] || 'Warga');
+        showToast('success', `${list.length} nomor WA valid dimuat otomatis dari Kel. ${kelurahanName}.`);
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal mengirim pesan WhatsApp');
+      showToast('error', err.response?.data?.message || err.message || 'Gagal memuat daftar nomor.');
+    } finally {
+      setLoadingAudience(false);
+    }
+  };
+
+  const handleTemplateSelect = (type) => {
+    setSelectedTemplate(type);
+    setMessageText(BUILD_KELURAHAN_TEMPLATE(type, kelurahanName));
+  };
+
+  const handleSendBroadcast = async (e) => {
+    e.preventDefault();
+    const rawPhones = phonesInput.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+    if (rawPhones.length === 0) {
+      return showToast('error', 'Masukkan minimal 1 nomor WA atau klik Muat Nomor Otomatis.');
+    }
+
+    setSending(true);
+    try {
+      const eventMap = {
+        pengumuman: 'PENGUMUMAN_KELURAHAN',
+        surat: 'SURAT_SELESAI',
+        bansos: 'BANSOS_PENYERAHAN',
+        posyandu: 'POSYANDU_JADWAL'
+      };
+      const recipients = rawPhones.map(phone => ({
+        phone,
+        nama: recipientLabel || 'Warga',
+        kelurahan: kelurahanName
+      }));
+      const res = await api.post('/whatsapp/broadcast-kelurahan', {
+        recipients,
+        message: messageText,
+        event_type: eventMap[selectedTemplate] || 'PENGUMUMAN_KELURAHAN',
+        kelurahan_label: `Kel. ${kelurahanName}`
+      });
+      showToast('success', res.message || `Pesan berhasil dikirim (${recipients.length} tujuan).`);
+      fetchData();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || err.message || 'Gagal mengirim pesan WhatsApp.');
     } finally {
       setSending(false);
     }
   };
 
+  const filteredLogs = useMemo(() => {
+    const q = logSearch.trim().toLowerCase();
+    if (!q) return logs;
+    return logs.filter(l =>
+      `${l.target_phone || ''} ${l.target_nama || ''} ${l.event_type || ''} ${l.pesan || ''}`.toLowerCase().includes(q)
+    );
+  }, [logs, logSearch]);
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* ══════════════════════════════════════
-          HERO BANNER
-         ══════════════════════════════════════ */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-950 p-6 lg:p-8 text-white shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+    <div className="space-y-3 pb-8">
+      {/* Compact Header */}
+      <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-950 text-white rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-emerald-200">
+            <MessageSquare size={19} />
+          </div>
           <div>
-            <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-400/20 text-emerald-200 border border-emerald-400/30">
-                <MessageSquare size={13} className="animate-pulse" />
-                WhatsApp Civic Notifications
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white border border-white/20">
-                <ShieldCheck size={13} />
-                Multi-Provider (Fonnte / WAHA / Simulator)
-              </span>
-            </div>
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">
-              Pusat Notifikasi & WhatsApp Gateway Warga
-            </h1>
-            <p className="text-emerald-100/80 text-sm mt-1 max-w-2xl">
-              Pengiriman notifikasi otomatis langsung ke ponsel warga saat surat selesai, bantuan sosial siap salur, aduan ditindaklanjuti, dan jadwal Posyandu.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={fetchData}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-sm"
-            >
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Segarkan Status
-            </button>
+            <h1 className="text-base font-bold leading-tight">Gerbang Pesan &amp; Broadcast WhatsApp — Kel. {kelurahanName}</h1>
+            <p className="text-[11px] text-emerald-100/80">Broadcast otomatis ke RT/RW, Kader &amp; Warga • Jeda anti-blokir Fonnte • Notifikasi surat otomatis</p>
           </div>
         </div>
-      </div>
-
-      {/* ══════════════════════════════════════
-          STATUS ALERTS
-         ══════════════════════════════════════ */}
-      {errorMsg && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-3">
-          <AlertTriangle size={18} className="text-rose-600 flex-shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-      {successMsg && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3">
-          <CheckCircle2 size={18} className="text-emerald-600 flex-shrink-0" />
-          <span>{successMsg}</span>
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════
-          GATEWAY KPI CARDS
-         ══════════════════════════════════════ */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-outline-variant bg-surface shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-on-surface-variant">Provider Aktif</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-              CONNECTED
-            </span>
-          </div>
-          <p className="text-xl font-bold text-on-surface mt-2 flex items-center gap-2">
-            <Radio size={20} className="text-emerald-600 animate-pulse" />
-            {gatewayStatus.provider}
-          </p>
-          <p className="text-xs text-on-surface-variant/80 mt-1">Status Gateway Normal (42ms)</p>
-        </div>
-
-        <div className="p-4 rounded-xl border border-outline-variant bg-surface shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-on-surface-variant">Nomor Pengirim Resmi</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800">
-              OFFICIAL
-            </span>
-          </div>
-          <p className="text-sm font-bold text-on-surface mt-2 flex items-center gap-2 truncate">
-            <Smartphone size={18} className="text-teal-600 flex-shrink-0" />
-            {gatewayStatus.sender_number}
-          </p>
-          <p className="text-xs text-on-surface-variant/80 mt-1">Centang Hijau Layanan Publik</p>
-        </div>
-
-        <div className="p-4 rounded-xl border border-outline-variant bg-surface shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-on-surface-variant">Pesan Terkirim Hari Ini</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">
-              REAL-TIME
-            </span>
-          </div>
-          <p className="text-xl font-bold text-on-surface mt-2 flex items-center gap-2">
-            <MessageCircle size={20} className="text-blue-600" />
-            {gatewayStatus.total_sent_today} Pesan
-          </p>
-          <p className="text-xs text-on-surface-variant/80 mt-1">Tingkat keberhasilan kirim 100%</p>
-        </div>
-
-        <div className="p-4 rounded-xl border border-outline-variant bg-surface shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-on-surface-variant">Sisa Kuota Gateway</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">
-              ACTIVE
-            </span>
-          </div>
-          <p className="text-xl font-bold text-on-surface mt-2 flex items-center gap-2">
-            <Activity size={20} className="text-indigo-600" />
-            {gatewayStatus.quota_remaining}
-          </p>
-          <p className="text-xs text-on-surface-variant/80 mt-1">Auto-Renewal Terjadwal</p>
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════
-          SIMULATOR DISPATCHER & MESSAGE PREVIEW
-         ══════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Form Pengiriman Uji Coba (Col 6) */}
-        <div className="lg:col-span-6 p-6 rounded-2xl border border-outline-variant bg-surface space-y-4 shadow-sm">
-          <div className="flex items-center justify-between border-b border-outline-variant pb-3">
-            <h2 className="text-base font-bold text-on-surface flex items-center gap-2">
-              <Send size={18} className="text-emerald-600" />
-              Simulator Kirim Pesan Cepat
-            </h2>
-            <span className="text-xs text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded font-semibold">
-              Live Dispatch
-            </span>
-          </div>
-
-          {/* Template Selector */}
-          <div>
-            <label className="text-xs font-semibold text-on-surface block mb-1.5">
-              Pilih Kategori Pesan Otomatis:
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSelectedTemplate('surat')}
-                className={`p-2 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-all ${
-                  selectedTemplate === 'surat'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
-                    : 'bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
-                }`}
-              >
-                <FileCheck2 size={16} />
-                <span>Surat Selesai</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedTemplate('bansos')}
-                className={`p-2 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-all ${
-                  selectedTemplate === 'bansos'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
-                    : 'bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
-                }`}
-              >
-                <Gift size={16} />
-                <span>Salur Bansos</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedTemplate('pengaduan')}
-                className={`p-2 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-all ${
-                  selectedTemplate === 'pengaduan'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
-                    : 'bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
-                }`}
-              >
-                <MessageSquare size={16} />
-                <span>Aduan Update</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedTemplate('posyandu')}
-                className={`p-2 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-all ${
-                  selectedTemplate === 'posyandu'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
-                    : 'bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
-                }`}
-              >
-                <HeartPulse size={16} />
-                <span>Posyandu</span>
-              </button>
-            </div>
-          </div>
-
-          <form onSubmit={handleSendTest} className="space-y-3 pt-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">
-                  Nomor WhatsApp Penerima
-                </label>
-                <input
-                  type="text"
-                  value={recipientPhone}
-                  onChange={(e) => setRecipientPhone(e.target.value)}
-                  placeholder="08xxxxxxxxxx"
-                  required
-                  className="w-full h-10 px-3 rounded-lg border border-outline-variant bg-surface text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">
-                  Nama Warga
-                </label>
-                <input
-                  type="text"
-                  value={recipientNama}
-                  onChange={(e) => setRecipientNama(e.target.value)}
-                  placeholder="Nama Lengkap"
-                  className="w-full h-10 px-3 rounded-lg border border-outline-variant bg-surface text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-on-surface block mb-1">
-                Isi Pesan WhatsApp (Mendukung Markdown WhatsApp *tebal*, _miring_):
-              </label>
-              <textarea
-                rows={7}
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                required
-                className="w-full p-3 rounded-lg border border-outline-variant bg-surface font-sans text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none leading-relaxed"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={sending || !recipientPhone || !messageText}
-              className="w-full h-11 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold tracking-wide transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
-            >
-              {sending ? (
-                <><RefreshCw size={15} className="animate-spin" /> Mengirim Pesan WhatsApp...</>
-              ) : (
-                <><Send size={15} /> Kirimkan Sekarang via Gateway</>
-              )}
-            </button>
-          </form>
-        </div>
-
-        {/* Visual Preview Handphone WhatsApp (Col 6) */}
-        <div className="lg:col-span-6 p-6 rounded-2xl border border-outline-variant bg-surface space-y-4 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between border-b border-outline-variant pb-3 mb-3">
-              <h2 className="text-base font-bold text-on-surface flex items-center gap-2">
-                <Smartphone size={18} className="text-emerald-600" />
-                Pratinjau Tampilan di Gawai Warga
-              </h2>
-              <span className="text-[11px] text-on-surface-variant font-mono">
-                {recipientPhone || '628xxxx'}
-              </span>
-            </div>
-
-            {/* Mock Chat Bubble WhatsApp */}
-            <div className="rounded-2xl p-4 bg-[#e5ddd5] dark:bg-slate-900 border border-outline-variant max-w-md mx-auto shadow-inner space-y-3">
-              <div className="flex items-center gap-2 bg-[#075e54] text-white p-2.5 rounded-xl shadow-sm">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs">
-                  BW
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold truncate">Kelurahan Kebonjati Official</p>
-                  <p className="text-[10px] text-emerald-100 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Online
-                  </p>
-                </div>
-              </div>
-
-              {/* Chat Bubble */}
-              <div className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl rounded-tl-none shadow-sm border border-slate-200 dark:border-slate-700 text-xs text-on-surface whitespace-pre-wrap font-sans leading-relaxed">
-                {messageText}
-                <div className="flex items-center justify-end gap-1 text-[10px] text-on-surface-variant/70 mt-2">
-                  <span>{new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
-                  <span className="text-emerald-600 font-bold">✓✓</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-outline-variant text-center text-xs text-on-surface-variant">
-            Pesan terkirim menggunakan integrasi resmi WhatsApp Business API Gateway
-          </div>
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════
-          DELIVERY AUDIT TRAIL TABLE
-         ══════════════════════════════════════ */}
-      <div className="p-6 rounded-2xl border border-outline-variant bg-surface space-y-4 shadow-sm">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <h3 className="text-base font-bold text-on-surface flex items-center gap-2">
-              <Clock size={18} className="text-emerald-600" />
-              Riwayat Pengiriman Pesan (*Delivery Audit Trail*)
-            </h3>
-            <p className="text-xs text-on-surface-variant mt-0.5">
-              Seluruh transaksi notifikasi keluar dicatat secara kronologis untuk audit transparansi dan kendali mutu layanan.
-            </p>
-          </div>
-
+        <div className="flex items-center gap-2">
           <button
-            type="button"
-            onClick={fetchData}
-            className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5"
+            onClick={handleVerifyConnection}
+            disabled={probing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw size={12} /> Segarkan Log
+            <Radio size={13} className={probing ? 'animate-pulse' : ''} /> {probing ? 'Mengecek...' : 'Cek Koneksi Live'}
+          </button>
+          <button
+            onClick={fetchData}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-surface-container-low text-on-surface-variant border-b border-outline-variant font-semibold">
-              <tr>
-                <th className="py-2.5 px-3">Waktu</th>
-                <th className="py-2.5 px-3">No. Tujuan</th>
-                <th className="py-2.5 px-3">Nama Penerima</th>
-                <th className="py-2.5 px-3">Jenis Event</th>
-                <th className="py-2.5 px-3">Pratinjau Pesan</th>
-                <th className="py-2.5 px-3">Provider</th>
-                <th className="py-2.5 px-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/60">
-              {logs.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-on-surface-variant/60">
-                    Belum ada riwayat pengiriman pesan WhatsApp
-                  </td>
-                </tr>
-              ) : (
-                logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-surface-container-low/50">
-                    <td className="py-2.5 px-3 whitespace-nowrap text-on-surface-variant">
-                      {new Date(log.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono font-medium text-on-surface">
-                      {log.target_phone}
-                    </td>
-                    <td className="py-2.5 px-3 font-medium text-on-surface">
-                      {log.target_nama || '-'}
-                    </td>
-                    <td className="py-2.5 px-3 font-semibold">
-                      <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface text-[10px]">
-                        {log.event_type}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-on-surface-variant max-w-xs truncate">
-                      {log.pesan}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-[10px] text-on-surface-variant">
-                      {log.provider}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                        log.status === 'SENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                      }`}>
-                        {log.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {/* Feedback Banner */}
+      {feedback && (
+        <div className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between border ${
+          feedback.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
+        }`}>
+          <span className="flex items-center gap-2">
+            {feedback.type === 'success' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+            {feedback.text}
+          </span>
+          <button onClick={() => setFeedback(null)} className="opacity-70 hover:opacity-100 cursor-pointer"><X size={14} /></button>
+        </div>
+      )}
+
+      {/* 4 Compact Status Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-medium text-slate-500">Provider Gateway</p>
+            <p className="text-base font-bold text-slate-900">{gatewayStatus.provider}</p>
+          </div>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${gatewayStatus.is_connected ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+            {gatewayStatus.is_connected ? 'ONLINE' : 'OFFLINE'}
+          </span>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <p className="text-[11px] font-medium text-slate-500">Nomor Pengirim</p>
+          <p className="text-xs font-bold text-slate-800 truncate mt-1">{gatewayStatus.sender_number}</p>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-medium text-slate-500">Terkirim Hari Ini</p>
+            <p className="text-xl font-bold text-emerald-700">{gatewayStatus.total_sent_today}</p>
+          </div>
+          <Radio size={17} className="text-emerald-400" />
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-medium text-slate-500">Wilayah Aktif</p>
+            <p className="text-xs font-bold text-slate-800 mt-1">Kel. {kelurahanName}</p>
+          </div>
+          <ShieldCheck size={17} className="text-sky-500" />
+        </div>
+      </div>
+
+      {/* Main 2-Column Bento */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* Composer */}
+        <form onSubmit={handleSendBroadcast} className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <Megaphone size={14} className="text-emerald-600" /> Kirim Broadcast Wilayah Kel. {kelurahanName}
+            </h2>
+            <div className="flex flex-wrap gap-1">
+              {[
+                { id: 'pengumuman', label: 'Pengumuman', icon: <Megaphone size={11} /> },
+                { id: 'surat', label: 'Surat', icon: <FileCheck2 size={11} /> },
+                { id: 'bansos', label: 'Bansos', icon: <Gift size={11} /> },
+                { id: 'posyandu', label: 'Posyandu', icon: <HeartPulse size={11} /> }
+              ].map(t => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => handleTemplateSelect(t.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
+                    selectedTemplate === t.id ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {t.icon} {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Audience Picker Otomatis per Kelurahan / RW / RT */}
+          <div className="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200/80 space-y-2 text-xs">
+            <div className="flex items-center gap-1.5 text-sky-900 font-semibold">
+              <Users size={13} className="text-sky-700" />
+              <span>Ambil Nomor Otomatis dari Database Kel. {kelurahanName}:</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                value={audienceGroup}
+                onChange={e => setAudienceGroup(e.target.value)}
+                className="text-[11px] border border-sky-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 flex-1 min-w-[160px]"
+              >
+                <option value="rtrw">Pengurus RT &amp; RW</option>
+                <option value="aparatur">Pejabat &amp; Tiga Pilar (Lurah, Babinsa, Bhabin)</option>
+                <option value="posyandu">Kader Posyandu</option>
+                <option value="warga">Warga Terdaftar</option>
+              </select>
+              <input
+                type="text"
+                value={filterRw}
+                onChange={e => setFilterRw(e.target.value)}
+                placeholder="RW (opsional)"
+                className="text-[11px] border border-sky-200 rounded-lg px-2 py-1.5 bg-white w-24"
+              />
+              <input
+                type="text"
+                value={filterRt}
+                onChange={e => setFilterRt(e.target.value)}
+                placeholder="RT (opsional)"
+                className="text-[11px] border border-sky-200 rounded-lg px-2 py-1.5 bg-white w-24"
+              />
+              <button
+                type="button"
+                onClick={handleLoadAudience}
+                disabled={loadingAudience}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={loadingAudience ? 'animate-spin' : ''} /> {loadingAudience ? 'Memuat...' : 'Muat Nomor'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Nomor WA Tujuan (bisa banyak, pisahkan koma)</label>
+              <input
+                type="text"
+                required
+                value={phonesInput}
+                onChange={e => setPhonesInput(e.target.value)}
+                placeholder="0812xxxxxxxx, 0813xxxxxxxx"
+                className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Label Penerima</label>
+              <input
+                type="text"
+                value={recipientLabel}
+                onChange={e => setRecipientLabel(e.target.value)}
+                className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="text-xs">
+            <label className="block font-semibold text-slate-700 mb-1">Isi Pesan WhatsApp</label>
+            <textarea
+              rows={6}
+              required
+              value={messageText}
+              onChange={e => setMessageText(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl p-2.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-[11px] text-slate-400">Maks. 50 nomor per batch dengan jeda otomatis 2–5 detik anti-blokir.</span>
+            <button
+              type="submit"
+              disabled={sending}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <Send size={13} /> {sending ? 'Mengirim...' : 'Kirim Broadcast'}
+            </button>
+          </div>
+        </form>
+
+        {/* Live Logs */}
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col shadow-sm">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <Clock size={14} className="text-emerald-600" /> Riwayat Pengiriman ({filteredLogs.length})
+            </h2>
+            <div className="relative">
+              <Search size={12} className="absolute left-2 top-2 text-slate-400" />
+              <input
+                type="text"
+                value={logSearch}
+                onChange={e => setLogSearch(e.target.value)}
+                placeholder="Cari nomor/event..."
+                className="text-[11px] pl-7 pr-2.5 py-1 border border-slate-200 rounded-lg bg-slate-50 w-36"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto max-h-[360px] divide-y divide-slate-100 border border-slate-100 rounded-xl">
+            {filteredLogs.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">Belum ada riwayat pengiriman WhatsApp.</div>
+            ) : filteredLogs.map((l, idx) => (
+              <div key={l.id || idx} className="p-2.5 hover:bg-slate-50 transition text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-semibold text-slate-800">{l.target_phone}</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    l.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                  }`}>
+                    {l.status || 'SENT'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-500 mt-0.5">
+                  <span>{l.target_nama || '-'} • <strong>{l.event_type}</strong></span>
+                  <span>{l.created_at ? new Date(l.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                </div>
+                <p className="text-[11px] text-slate-600 line-clamp-2 mt-1">{l.pesan}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

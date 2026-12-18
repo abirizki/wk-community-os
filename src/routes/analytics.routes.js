@@ -8,6 +8,7 @@ const express = require('express');
 const pool = require('../db/pool');
 const aiEngineService = require('../services/ai_engine.service');
 const { requireAuth, requireRole } = require('../middleware/auth.middleware');
+const { buildTenantSqlFilter, resolveTenantScope } = require('../middleware/tenant.middleware');
 
 const router = express.Router();
 
@@ -502,6 +503,12 @@ router.get('/actions', requireAuth, async (req, res) => {
 
     let query = "SELECT * FROM analytics_action_tracking WHERE 1=1";
     const params = [];
+
+    const tf = await buildTenantSqlFilter('analytics_action_tracking', resolveTenantScope(req.session.user));
+    if (tf.sql) {
+      query += tf.sql;
+      params.push(...tf.params);
+    }
 
     if (scope.rw) {
       query += " AND wilayah_rw = ?";
