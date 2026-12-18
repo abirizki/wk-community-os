@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { Link, useNavigate } from 'react-router-dom';
@@ -32,57 +32,65 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import DashboardKaderPosyandu from './dashboard/DashboardKaderPosyandu';
-import DashboardKetuaRT from './dashboard/DashboardKetuaRT';
-import DashboardKetuaRW from './dashboard/DashboardKetuaRW';
-import DashboardLurah from './dashboard/DashboardLurah';
-import DashboardAdminKelurahan from './dashboard/DashboardAdminKelurahan';
-import DashboardWarga from './dashboard/DashboardWarga';
-import DashboardWalikota from './dashboard/DashboardWalikota';
-import DashboardSuperAdmin from './dashboard/DashboardSuperAdmin';
-import CommandCenterPage from './CommandCenterPage';
-import DataMaturityPage from './DataMaturityPage';
+const DashboardKaderPosyandu = lazy(() => import('./dashboard/DashboardKaderPosyandu'));
+const DashboardKetuaRT = lazy(() => import('./dashboard/DashboardKetuaRT'));
+const DashboardKetuaRW = lazy(() => import('./dashboard/DashboardKetuaRW'));
+const DashboardLurah = lazy(() => import('./dashboard/DashboardLurah'));
+const DashboardAdminKelurahan = lazy(() => import('./dashboard/DashboardAdminKelurahan'));
+const DashboardWarga = lazy(() => import('./dashboard/DashboardWarga'));
+const DashboardWalikota = lazy(() => import('./dashboard/DashboardWalikota'));
+const DashboardSuperAdmin = lazy(() => import('./dashboard/DashboardSuperAdmin'));
+const CommandCenterPage = lazy(() => import('./CommandCenterPage'));
+
+function DashboardLoader() {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[50vh] gap-2.5 text-slate-500">
+      <Loader2 className="w-7 h-7 animate-spin text-sky-600" />
+      <p className="text-xs font-medium">Memuat ruang kerja Anda...</p>
+    </div>
+  );
+}
 
 export default function DashboardHome() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Role routing khusus:
+  // Role routing khusus (Lazy-Loaded per role untuk performa mobile optimal):
   // 1. Kader Posyandu
   if (user?.role === 'kader_posyandu') {
-    return <DashboardKaderPosyandu />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardKaderPosyandu /></Suspense>;
   }
   // 2. Ketua RT
   if (user?.role === 'ketua_rt') {
-    return <DashboardKetuaRT />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardKetuaRT /></Suspense>;
   }
   // 3. Ketua RW & Admin RW (Meja Kerja Koordinator Kewilayahan)
   if (user?.role === 'ketua_rw' || user?.role === 'admin_rw') {
-    return <DashboardKetuaRW />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardKetuaRW /></Suspense>;
   }
   // 4. Lurah (Executive Command Center & TTE)
   if (user?.role === 'lurah') {
-    return <DashboardLurah />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardLurah /></Suspense>;
   }
   // 5. Admin Kelurahan & Staf Kelurahan (Meja Kerja Operasional, Verifikasi & Bansos Clearing)
   if (user?.role === 'admin_kelurahan' || user?.role === 'admin' || user?.role === 'staf_kelurahan') {
-    return <DashboardAdminKelurahan />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardAdminKelurahan /></Suspense>;
   }
   // 6. Walikota (City-Level Executive Strategic Command)
   if (user?.role === 'walikota') {
-    return <DashboardWalikota />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardWalikota /></Suspense>;
   }
   // 7. Camat (Kecamatan Territorial Command Center)
   if (user?.role === 'camat') {
-    return <CommandCenterPage />;
+    return <Suspense fallback={<DashboardLoader />}><CommandCenterPage /></Suspense>;
   }
   // 8. Superadmin (Live Control Panel & Multi-Kelurahan Data Visualization)
   if (user?.role === 'superadmin') {
-    return <DashboardSuperAdmin />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardSuperAdmin /></Suspense>;
   }
   // 9. Warga (Citizen Experience & Workflow Stepper)
   if (user?.role === 'warga' || user?.role === 'pengguna' || user?.role === 'user' || !user?.role) {
-    return <DashboardWarga />;
+    return <Suspense fallback={<DashboardLoader />}><DashboardWarga /></Suspense>;
   }
 
   const isOfficer = user && user.role !== 'warga';
