@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { api } from '../../utils/api';
 import {
   MessageSquare, Send, RefreshCw, CheckCircle2, AlertTriangle, Radio,
-  Building2, Search, ShieldCheck, Wrench, Sparkles, Megaphone, X, Clock
+  Building2, Search, ShieldCheck, Wrench, Sparkles, Megaphone, X, Clock, Users
 } from 'lucide-react';
 
 const BUILD_TEMPLATE = (type, kelurahanLabel) => {
@@ -36,6 +36,8 @@ export default function SuperAdminWhatsAppHub() {
 
   // Composer state
   const [targetKelurahan, setTargetKelurahan] = useState('ALL');
+  const [audienceGroup, setAudienceGroup] = useState('aparatur');
+  const [loadingAudience, setLoadingAudience] = useState(false);
   const [templateType, setTemplateType] = useState('onboarding');
   const [phonesInput, setPhonesInput] = useState('');
   const [recipientName, setRecipientName] = useState('Admin Kelurahan');
@@ -82,6 +84,28 @@ export default function SuperAdminWhatsAppHub() {
       showToast('error', err.response?.data?.message || err.message || 'Gagal menguji koneksi gateway.');
     } finally {
       setProbing(false);
+    }
+  };
+
+  const handleLoadAudience = async () => {
+    setLoadingAudience(true);
+    try {
+      const qs = new URLSearchParams({ group: audienceGroup, kelurahan: targetKelurahan, limit: '50' });
+      const res = await api.get(`/whatsapp/recipients?${qs.toString()}`);
+      const d = res?.data?.data || res?.data || {};
+      const list = d.recipients || [];
+      if (list.length === 0) {
+        showToast('error', `Belum ada nomor WA valid pada kelompok '${audienceGroup}' (${targetKelurahan === 'ALL' ? 'Semua Kelurahan' : `Kel. ${targetKelurahan}`}).`);
+      } else {
+        setPhonesInput(list.map(r => r.phone).join(', '));
+        const labelMap = { aparatur: 'Pejabat & Tiga Pilar', rtrw: 'Pengurus RT/RW', posyandu: 'Kader Posyandu', warga: 'Warga Terdaftar' };
+        setRecipientName(labelMap[audienceGroup] || 'Penerima');
+        showToast('success', `${list.length} nomor WA valid berhasil dimuat otomatis dari database (${labelMap[audienceGroup] || audienceGroup}).`);
+      }
+    } catch (err) {
+      showToast('error', err.response?.data?.message || err.message || 'Gagal memuat daftar nomor WA.');
+    } finally {
+      setLoadingAudience(false);
     }
   };
 
@@ -254,6 +278,34 @@ export default function SuperAdminWhatsAppHub() {
                 {t.icon} {t.label}
               </button>
             ))}
+          </div>
+
+          {/* Audience Picker Otomatis dari Database */}
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-sky-50/70 border border-sky-200/80 text-xs">
+            <div className="flex items-center gap-1.5 text-sky-900 font-semibold">
+              <Users size={13} className="text-sky-700" />
+              <span>Ambil Nomor Otomatis:</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                value={audienceGroup}
+                onChange={e => setAudienceGroup(e.target.value)}
+                className="text-[11px] border border-sky-200 rounded-lg px-2 py-1 bg-white text-slate-700"
+              >
+                <option value="aparatur">Pejabat &amp; Tiga Pilar (Lurah, Babinsa, Bhabin)</option>
+                <option value="rtrw">Pengurus RT &amp; RW</option>
+                <option value="posyandu">Kader Posyandu</option>
+                <option value="warga">Warga Terdaftar</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleLoadAudience}
+                disabled={loadingAudience}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={loadingAudience ? 'animate-spin' : ''} /> {loadingAudience ? 'Memuat...' : 'Muat Nomor'}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">

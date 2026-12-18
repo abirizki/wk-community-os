@@ -8,6 +8,7 @@ const express = require('express');
 const { requireAuth, requireRole } = require('../middleware/auth.middleware');
 const whatsappService = require('../services/whatsapp.service');
 const liveOpsService = require('../services/live_ops.service');
+const pool = require('../db/pool');
 
 const router = express.Router();
 
@@ -104,6 +105,78 @@ router.get('/logs', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/whatsapp/recipients - Tarik nomor WA valid otomatis dari Database (Audience Picker)
+router.get('/recipients', requireAuth, requireRole('superadmin', 'admin_kelurahan', 'admin', 'lurah', 'ketua_rw'), async (req, res) => {
+  try {
+    const user = req.session.user || {};
+    const isSuper = user.role === 'superadmin';
+    const group = String(req.query.group || 'aparatur').toLowerCase();
+    const reqKel = req.query.kelurahan && req.query.kelurahan !== 'ALL' ? String(req.query.kelurahan).trim() : null;
+    const kelurahan = isSuper ? reqKel : (user.kelurahan || 'Kebonjati');
+    const rw = req.query.rw ? String(req.query.rw).trim() : (['ketua_rw', 'admin_rw'].includes(user.role) ? user.rw : null);
+    const rt = req.query.rt ? String(req.query.rt).trim() : null;
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 50));
+
+    let rows = [];
+    if (group === 'warga') {
+      let sql = `SELECT nama, no_telepon AS phone, COALESCE(kelurahan, 'Kebonjati') AS kelurahan, CONCAT('RW ', COALESCE(rw,'-'), '/RT ', COALESCE(rt,'-')) AS jabatan
+                 FROM warga WHERE no_telepon IS NOT NULL AND TRIM(no_telepon) != ''`;
+      const params = [];
+      if (kelurahan) { sql += ' AND kelurahan = ?'; params.push(kelurahan); }
+      if (rw) { sql += ' AND rw = ?'; params.push(rw); }
+      if (rt) { sql += ' AND rt = ?'; params.push(rt); }
+      sql += ` ORDER BY id DESC LIMIT ${limit}`;
+      const [wRows] = await pool.execute(sql, params);
+      rows = wRows || [];
+    } else {
+      let categories = ['KELURAHAN', 'KEAMANAN'];
+      if (group === 'rtrw') categories = ['RW', 'RT'];
+      else if (group === 'posyandu') categories = ['POSYANDU'];
+      else if (group === 'all_aparatur') categories = ['KELURAHAN', 'KEAMANAN', 'RW', 'RT', 'POSYANDU'];
+
+      const placeholders = categories.map(() => '?').join(',');
+      let sql = `SELECT nama_pejabat AS nama, no_wa AS phone, kelurahan, jabatan
+                 FROM aparatur_kelurahan
+                 WHERE is_active = 1 AND kategori IN (${placeholders}) AND no_wa IS NOT NULL AND TRIM(no_wa) != '' AND no_wa != '-'`;
+      const params = [...categories];
+      if (kelurahan) { sql += ' AND kelurahan = ?'; params.push(kelurahan); }
+      if (rw) { sql += ' AND wilayah_rw = ?'; params.push(rw); }
+      if (rt) { sql += ' AND wilayah_rt = ?'; params.push(rt); }
+      sql += ` ORDER BY id ASC LIMIT ${limit}`;
+      const [aRows] = await pool.execute(sql, params);
+      rows = aRows || [];
+    }
+
+    // Normalisasi & deduplikasi nomor WA valid (>= 10 digit)
+    const seen = new Set();
+    const recipients = [];
+    for (const r of rows) {
+      const norm = whatsappService.formatPhoneNumber(r.phone);
+      if (!norm || norm.length < 10 || seen.has(norm)) continue;
+      seen.add(norm);
+      recipients.push({
+        phone: norm,
+        nama: r.nama || 'Warga',
+        kelurahan: r.kelurahan || kelurahan || 'Lintas Kelurahan',
+        jabatan: r.jabatan || group
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        group,
+        kelurahan: kelurahan || 'ALL',
+        total: recipients.length,
+        recipients
+      }
+    });
+  } catch (err) {
+    console.error('Error loading WhatsApp recipients:', err);
+    return res.status(500).json({ success: false, message: 'Gagal memuat daftar nomor WhatsApp dari database.' });
+  }
+});
+
 // POST /api/whatsapp/broadcast-kelurahan - Platform Broadcast khusus SuperAdmin (Onboarding / Maintenance / Pengumuman)
 router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin'), async (req, res) => {
   try {
@@ -126,7 +199,8 @@ router.post('/broadcast-kelurahan', requireAuth, requireRole('superadmin'), asyn
           phone: r.phone,
           message: String(message),
           nama: r.nama || r.kelurahan || 'Admin Kelurahan',
-          eventType: event_type
+          eventType: event_type,
+          isBroadcast: batch.length > 1
         });
         sent += 1;
         results.push({ phone: r.phone, nama: r.nama || '', status: resItem.status || 'SENT' });

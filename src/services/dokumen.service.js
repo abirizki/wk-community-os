@@ -292,7 +292,7 @@ class DokumenService {
       }
     }
 
-    // Kirim notifikasi konfirmasi ke pemohon
+    // Kirim notifikasi konfirmasi ke pemohon (In-App + WhatsApp otomatis non-blocking)
     try {
       await notifikasiRepository.create({
         nik_target: activeNik,
@@ -306,6 +306,32 @@ class DokumenService {
     } catch (e) {
       console.warn('Gagal memicu notifikasi pengajuan dokumen:', e.message);
     }
+
+    setImmediate(async () => {
+      try {
+        const pemohonWarga = await wargaRepository.findByNik(activeNik);
+        if (pemohonWarga && pemohonWarga.no_telepon) {
+          const whatsappService = require('./whatsapp.service');
+          const kelName = currentUser?.kelurahan || pemohonWarga.kelurahan || 'Bumi Warga';
+          const msg = `🏛️ *KONFIRMASI PENGAJUAN SURAT — KEL. ${kelName.toUpperCase()}*\n\n` +
+            `Yth. Bpk/Ibu *${pemohonWarga.nama || targetNama}*,\n\n` +
+            `Permohonan surat Anda telah kami terima:\n` +
+            `📄 *Jenis Surat:* ${jenis_dokumen}\n` +
+            `🔖 *No. Registrasi:* ${result.nomor_registrasi || '-'}\n` +
+            `📌 *Status:* Menunggu Verifikasi Ketua RT ${rt || '-'}\n\n` +
+            `Anda akan menerima pemberitahuan WhatsApp kembali setelah surat disahkan.\n_Layanan Digital BumiWarga_`;
+          await whatsappService.dispatchMessage({
+            phone: pemohonWarga.no_telepon,
+            message: msg,
+            nik: activeNik,
+            nama: pemohonWarga.nama || targetNama,
+            eventType: 'SURAT_DIAJUKAN'
+          });
+        }
+      } catch (waErr) {
+        console.warn('[DokumenService] WhatsApp konfirmasi pengajuan (non-blocking):', waErr.message);
+      }
+    });
 
     return {
       id: result.id || result.insertId,
@@ -736,7 +762,8 @@ class DokumenService {
               nama: warga.nama,
               jenis_surat: doc.jenis_dokumen || doc.jenis_surat,
               nomor_surat: nomorSurat,
-              qr_code_hash: qrCodeHash
+              qr_code_hash: qrCodeHash,
+              kelurahan: kelurahanName
             });
           }
         } catch (waErr) {
@@ -777,13 +804,29 @@ class DokumenService {
       catatan_petugas: `Ditolak oleh ${currentUser.nama} (${currentUser.role}): ${alasan}`
     });
 
-    // Notifikasi penolakan ke warga
+    // Notifikasi penolakan ke warga (In-App + WhatsApp non-blocking)
     await notifikasiRepository.create({
       nik_target: doc.nik_pemohon,
       judul: 'Permohonan Surat Ditolak',
       pesan: `Permohonan ${doc.jenis_dokumen} Anda tidak dapat diproses. Alasan: ${alasan}`,
       tipe: 'error',
       link: '/dashboard/dokumen'
+    });
+
+    setImmediate(async () => {
+      try {
+        const warga = await wargaRepository.findByNik(doc.nik_pemohon);
+        if (warga && warga.no_telepon) {
+          const whatsappService = require('./whatsapp.service');
+          await whatsappService.dispatchMessage({
+            phone: warga.no_telepon,
+            nama: warga.nama,
+            nik: doc.nik_pemohon,
+            eventType: 'SURAT_DITOLAK',
+            message: `🏛️ *PEMBERITAHUAN LAYANAN SURAT BUMIWARGA*\n\nYth. Bpk/Ibu *${warga.nama}*,\nPermohonan *${doc.jenis_dokumen || doc.jenis_surat}* belum dapat disetujui.\n\n📝 *Catatan Petugas:* ${alasan}\n\nSilakan hubungi Ketua RT atau periksa aplikasi BumiWarga untuk info lebih lanjut.`
+          });
+        }
+      } catch (_waErr) {}
     });
 
     return {
@@ -834,6 +877,22 @@ class DokumenService {
       pesan: `Permohonan ${doc.jenis_dokumen} Anda membutuhkan perbaikan berkas: "${catatan.trim()}". Silakan perbaiki melalui aplikasi.`,
       tipe: 'warning',
       link: '/dashboard/dokumen'
+    });
+
+    setImmediate(async () => {
+      try {
+        const warga = await wargaRepository.findByNik(doc.nik_pemohon);
+        if (warga && warga.no_telepon) {
+          const whatsappService = require('./whatsapp.service');
+          await whatsappService.dispatchMessage({
+            phone: warga.no_telepon,
+            nama: warga.nama,
+            nik: doc.nik_pemohon,
+            eventType: 'SURAT_REVISI',
+            message: `🏛️ *PERMINTAAN PERBAIKAN BERKAS SURAT*\n\nYth. Bpk/Ibu *${warga.nama}*,\nPermohonan *${doc.jenis_dokumen || doc.jenis_surat}* memerlukan perbaikan:\n\n📝 *Instruksi Petugas:* "${catatan.trim()}"\n\nSilakan lengkapi kembali melalui menu Layanan Surat di aplikasi BumiWarga.`
+          });
+        }
+      } catch (_waErr) {}
     });
 
     return {

@@ -95,7 +95,7 @@ class WhatsAppService {
   /**
    * Mengirim pesan teks langsung via Fonnte / WAHA / Simulator
    */
-  async dispatchMessage({ phone, message, nik = null, nama = null, eventType = 'TEST_DIRECT' }) {
+  async dispatchMessage({ phone, message, nik = null, nama = null, eventType = 'TEST_DIRECT', isBroadcast = false }) {
     const normalizedPhone = this.formatPhoneNumber(phone);
     if (!normalizedPhone || normalizedPhone.length < 10) {
       throw new Error('Nomor telepon tujuan tidak valid (minimal 10 digit)');
@@ -112,6 +112,14 @@ class WhatsAppService {
     if (fonnteToken) {
       provider = 'FONNTE';
       try {
+        const fonnteBody = {
+          target: normalizedPhone,
+          message: message,
+          countryCode: '62'
+        };
+        if (isBroadcast) {
+          fonnteBody.delay = '2-5'; // Jeda acak 2-5 detik anti-blokir WhatsApp saat broadcast
+        }
         const response = await fetch('https://api.fonnte.com/send', {
           method: 'POST',
           signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
@@ -119,11 +127,7 @@ class WhatsAppService {
             'Authorization': String(fonnteToken).trim(),
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            target: normalizedPhone,
-            message: message,
-            countryCode: '62'
-          })
+          body: JSON.stringify(fonnteBody)
         });
         responseData = await response.json().catch(() => ({}));
         // Fonnte mengembalikan HTTP 200 dengan { status: false, reason: '...' } saat token/device bermasalah
