@@ -170,9 +170,12 @@ class LiveOpsService {
     };
   }
 
-  isMaintenanceBlocked(kelurahanName) {
+  isMaintenanceBlocked(kelurahanName, kodeKelurahan = null) {
     if (this.maintenance.global) return true;
     if (kelurahanName && this.maintenance.kelurahan.has(String(kelurahanName).toLowerCase())) {
+      return true;
+    }
+    if (kodeKelurahan && this.maintenance.kelurahan.has(String(kodeKelurahan).toLowerCase())) {
       return true;
     }
     return false;

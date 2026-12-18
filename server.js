@@ -209,7 +209,7 @@ app.use('/api', (req, res, next) => {
 
   // Enforce Maintenance Mode (exempt auth, superadmin, and superadmin users)
   const isExempt = req.path.startsWith('/auth') || req.path.startsWith('/superadmin') || u?.role === 'superadmin';
-  if (!isExempt && liveOpsService.isMaintenanceBlocked(u?.kelurahan)) {
+  if (!isExempt && liveOpsService.isMaintenanceBlocked(u?.kelurahan, u?.kode_kelurahan)) {
     return res.status(503).json({
       success: false,
       maintenance: true,

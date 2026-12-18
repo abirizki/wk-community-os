@@ -34,6 +34,9 @@ jobs:
       - name: Run Kanaya AI & KK Verification Unit Tests
         run: node tests/unit/kanaya_and_kk.test.js
 
+      - name: Run Kelurahan Cikole End-to-End Dry-Run Simulation
+        run: node tests/e2e/cikole_dry_run.test.js
+
   frontend-build:
     name: Frontend Vite Production Build
     runs-on: ubuntu-latest
