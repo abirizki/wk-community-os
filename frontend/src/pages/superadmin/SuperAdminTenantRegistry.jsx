@@ -35,10 +35,14 @@ export default function SuperAdminTenantRegistry() {
   const [demoModalTenant, setDemoModalTenant] = useState(null);
   const [demoStatus, setDemoStatus] = useState(null);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [demoActionResult, setDemoActionResult] = useState(null); // { type: 'inject' | 'purge' | 'error', title, detail }
 
-  const openDemoSandbox = async (t) => {
+  const openDemoSandbox = async (t, preserveBanner = false) => {
     setDemoModalTenant(t);
-    setDemoStatus(null);
+    if (!preserveBanner) {
+      setDemoStatus(null);
+      setDemoActionResult(null);
+    }
     setDemoLoading(true);
     try {
       const res = await api.get(`/superadmin/tenants/${encodeURIComponent(t.kode_kelurahan)}/demo-seed`);
@@ -53,13 +57,24 @@ export default function SuperAdminTenantRegistry() {
   const handleInjectDemo = async () => {
     if (!demoModalTenant) return;
     setDemoLoading(true);
+    setDemoActionResult(null);
     try {
       const res = await api.post(`/superadmin/tenants/${encodeURIComponent(demoModalTenant.kode_kelurahan)}/demo-seed`);
-      setDemoStatus(res.data || res);
-      showToast('success', res.message || `Paket Demo berhasil diinjeksi untuk Kel. ${demoModalTenant.nama_kelurahan}.`);
+      const payload = res.data || res;
+      setDemoStatus(payload);
+      const ins = payload?.inserted || {};
+      const msg = `Percobaan Injeksi Data Demo Selesai untuk Kel. ${demoModalTenant.nama_kelurahan}!`;
+      setDemoActionResult({
+        type: 'inject',
+        title: msg,
+        detail: `Ditambahkan: ${ins.kk || 0} KK, ${ins.warga || 0} Warga, ${ins.dokumen || 0} Surat, ${ins.posyandu || 0} Posyandu, ${ins.pengaduan || 0} Aduan, ${ins.bansos || 0} Bansos (Total ${payload?.totalRecords || 0} record demo aktif).`
+      });
+      showToast('success', msg);
       loadRegistry();
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Gagal menginjeksi data demo.');
+      const errMsg = err.response?.data?.message || 'Gagal menginjeksi data demo.';
+      setDemoActionResult({ type: 'error', title: 'Injeksi Demo Gagal', detail: errMsg });
+      showToast('error', errMsg);
     } finally {
       setDemoLoading(false);
     }
@@ -68,13 +83,24 @@ export default function SuperAdminTenantRegistry() {
   const handlePurgeDemo = async () => {
     if (!demoModalTenant) return;
     setDemoLoading(true);
+    setDemoActionResult(null);
     try {
       const res = await api.delete(`/superadmin/tenants/${encodeURIComponent(demoModalTenant.kode_kelurahan)}/demo-seed`);
-      showToast('success', res.message || `Data Demo Kel. ${demoModalTenant.nama_kelurahan} dibersihkan.`);
-      await openDemoSandbox(demoModalTenant);
+      const payload = res.data || res;
+      const totalDeleted = payload?.totalDeleted ?? 0;
+      const msg = `Hapus Data Demo Selesai untuk Kel. ${demoModalTenant.nama_kelurahan}!`;
+      setDemoActionResult({
+        type: 'purge',
+        title: msg,
+        detail: `Berhasil menghapus ${totalDeleted} record bertag [DEMO_SANDBOX]. Seluruh data warga riil, akun pejabat, dan profil kelurahan 100% aman & tidak tersentuh.`
+      });
+      showToast('success', msg);
+      await openDemoSandbox(demoModalTenant, true);
       loadRegistry();
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Gagal membersihkan data demo.');
+      const errMsg = err.response?.data?.message || 'Gagal membersihkan data demo.';
+      setDemoActionResult({ type: 'error', title: 'Pembersihan Demo Gagal', detail: errMsg });
+      showToast('error', errMsg);
       setDemoLoading(false);
     }
   };
@@ -624,6 +650,35 @@ export default function SuperAdminTenantRegistry() {
             <div className="p-3 rounded-xl bg-violet-50 border border-violet-200 text-[11px] text-violet-900 leading-relaxed">
               <strong>Aman untuk Produksi:</strong> Seluruh data demo yang diinjeksi diberi penanda khusus (<code className="font-mono">NIK/KK 9900...</code> &amp; tag <code className="font-mono">[DEMO_SANDBOX]</code>). Saat dibersihkan, <strong>hanya data demo bertag tersebut yang dihapus</strong> — data warga riil, akun pejabat, dan profil kelurahan 100% aman.
             </div>
+
+            {/* Banner Konfirmasi Selesai (Injeksi Demo / Hapus Data Demo) */}
+            {demoActionResult && (
+              <div className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
+                demoActionResult.type === 'inject'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                  : demoActionResult.type === 'purge'
+                  ? 'bg-sky-50 border-sky-300 text-sky-900'
+                  : 'bg-rose-50 border-rose-300 text-rose-900'
+              }`}>
+                <div className="flex items-center gap-2 font-bold">
+                  {demoActionResult.type === 'error' ? <AlertTriangle size={15} className="text-rose-600 shrink-0" /> : <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />}
+                  <span>{demoActionResult.title}</span>
+                </div>
+                <p className="text-[11px] leading-relaxed opacity-90">{demoActionResult.detail}</p>
+                {demoActionResult.type === 'inject' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleInspectTenant(demoModalTenant.kode_kelurahan);
+                      setDemoModalTenant(null);
+                    }}
+                    className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <Eye size={12} /> Lihat Dashboard Kel. {demoModalTenant.nama_kelurahan} Sekarang
+                  </button>
+                )}
+              </div>
+            )}
 
             {demoLoading && !demoStatus ? (
               <div className="py-6 text-center text-xs text-slate-500">Memeriksa status data demo...</div>

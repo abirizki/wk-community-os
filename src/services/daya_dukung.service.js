@@ -112,7 +112,7 @@ class DayaDukungService {
             neraca_label: 'Keseimbangan Zonasi',
             neraca_value: 'Surplus +22 Kursi'
           },
-          temuan_kritis: 'Proyeksi 118 calon siswa baru kelas 1 SD dapat tertampung optimal pada 140 kuota kursi PPDB zonasi yang tersedia di Kelurahan Kebonjati.',
+          temuan_kritis: `Proyeksi 118 calon siswa baru kelas 1 SD dapat tertampung optimal pada 140 kuota kursi PPDB zonasi yang tersedia di Kelurahan ${scope.kelurahan || 'Wilayah Ini'}.`,
           rekomendasi_kebijakan: 'Pertahankan pemeliharaan fasilitas ruang kelas dan lakukan verifikasi berkala agar tidak ada anak usia 7-18 tahun yang putus sekolah.',
           aksi_cepat: {
             label: 'Pantau Rincian Zonasi',
@@ -658,9 +658,8 @@ class DayaDukungService {
     // Rasio serapan naker lokal
     const rasioSerapan = Number(((totalSerapanNaker / usiaProduktif) * 100).toFixed(1));
 
-    // Skor vitalitas ekonomi (0 - 100)
-    let vitalityScore = Math.min(100, Math.round(totalUmkm * 10 + totalSku * 5 + rasioSerapan * 2));
-    if (vitalityScore < 40) vitalityScore = 65; // baseline realistis
+    // Skor vitalitas ekonomi jujur (0 - 100) tanpa angka lantai buatan
+    const vitalityScore = Math.min(100, Math.round(totalUmkm * 10 + totalSku * 5 + rasioSerapan * 2));
 
     // Peta Keterjangkauan Toko Sembako Murah bagi Keluarga Rentan Desil 1-2
     const foodAccessibilityMap = desil_rentan_per_rw.map(dr => {

@@ -234,18 +234,18 @@ export default function DashboardWalikota() {
             icon={<Clock size={20} className="text-sky-600" />}
             urgency="low"
             trend={{ direction: 'up', isPositive: true, label: 'Pilot Live TTE Cepat' }}
-            denominatorLabel="1 Kelurahan Pilot Live (Kebonjati)"
+            denominatorLabel={`${(data?.heatmap || []).filter(k => k.is_pilot_hub || (k.metrics?.total_penduduk || 0) > 0).length || 1} Kelurahan Aktif Live`}
           />
 
           <UnifiedStatCard
             label="Cakupan Integrasi Digital"
-            value={data?.kota?.cakupan_integrasi?.persentase_cakupan || '-'}
+            value={data?.kota?.cakupan_integrasi?.persentase_cakupan || `${Math.round((((data?.heatmap || []).filter(k => k.is_pilot_hub || (k.metrics?.total_penduduk || 0) > 0).length || 1) / Math.max(1, (data?.heatmap || []).length || 33)) * 100)}%`}
             unit="terintegrasi"
-            context="1 dari 33 Kelurahan Live Produksi"
+            context={`${(data?.heatmap || []).filter(k => k.is_pilot_hub || (k.metrics?.total_penduduk || 0) > 0).length || 1} dari ${(data?.heatmap || []).length || 33} Kelurahan Aktif`}
             icon={<Building2 size={20} className="text-sky-600" />}
             urgency="low"
-            trend={{ direction: 'up', isPositive: true, label: 'Fase 1 Pilot Hub Sukabumi' }}
-            denominatorLabel="32 Kelurahan Terjadwal Integrasi SDI"
+            trend={{ direction: 'up', isPositive: true, label: 'Ekspansi Multi-Tenant Kota' }}
+            denominatorLabel={`${Math.max(0, ((data?.heatmap || []).length || 33) - ((data?.heatmap || []).filter(k => k.is_pilot_hub || (k.metrics?.total_penduduk || 0) > 0).length || 1))} Kelurahan Terjadwal Integrasi SDI`}
           />
 
           <UnifiedStatCard

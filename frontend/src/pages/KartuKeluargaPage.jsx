@@ -56,19 +56,11 @@ export default function KartuKeluargaPage() {
           setStatusRumah(res.data.status_rumah || res.data.status_tempat_tinggal);
         }
       } else {
-        const fallback = generateDynamicFamily(user);
-        setKkData(fallback);
-        if (fallback.status_rumah) {
-          setStatusRumah(fallback.status_rumah);
-        }
+        setKkData(null);
       }
     } catch (err) {
-      console.warn('Menggunakan fallback data KK dinamis sesuai sesi pengguna:', err.message);
-      const fallback = generateDynamicFamily(user);
-      setKkData(fallback);
-      if (fallback.status_rumah) {
-        setStatusRumah(fallback.status_rumah);
-      }
+      console.warn('Data KK belum tersedia di pangkalan data:', err.message);
+      setKkData(null);
     } finally {
       setLoading(false);
     }
@@ -410,12 +402,38 @@ export default function KartuKeluargaPage() {
       <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 text-center">
         <Loader2 className="w-9 h-9 text-sky-600 animate-spin mb-3" />
         <h3 className="text-sm font-bold text-slate-800">Memuat Data Kartu Keluarga...</h3>
-        <p className="text-xs text-slate-500">Menghubungkan ke registrasi data kependudukan Kelurahan Kebonjati.</p>
+        <p className="text-xs text-slate-500">Menghubungkan ke registrasi data kependudukan Kelurahan {user?.kelurahan || 'Kota Sukabumi'}.</p>
       </div>
     );
   }
 
-  const activeKk = kkData || generateDynamicFamily(user);
+  if (!kkData) {
+    return (
+      <div className="max-w-2xl mx-auto my-8 bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-xs space-y-4">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100">
+          <Users size={28} />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-extrabold text-slate-900">Data Kartu Keluarga Belum Terdaftar</h2>
+          <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
+            Nomor Kartu Keluarga (KK) untuk akun <strong>{user?.nama || user?.username}</strong> belum tercatat pada pangkalan data kependudukan <strong>Kelurahan {user?.kelurahan || 'wilayah Anda'}</strong>.
+            Silakan hubungi Ketua RT setempat atau loket pelayanan Admin Kelurahan dengan membawa KK asli untuk aktivasi &amp; sinkronisasi.
+          </p>
+        </div>
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={fetchKartuKeluarga}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+          >
+            Muat Ulang Data KK
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const activeKk = kkData;
   const anggotaList = activeKk.anggota || [];
 
   return (
@@ -441,7 +459,7 @@ export default function KartuKeluargaPage() {
                 Kartu Keluarga Digital
               </h1>
               <p className="text-xs text-slate-500">
-                Pangkalan Data Pelayanan Mandiri Kelurahan Kebonjati, Kota Sukabumi
+                Pangkalan Data Pelayanan Mandiri Kelurahan {activeKk?.kelurahan || user?.kelurahan || 'Kota Sukabumi'}, Kota Sukabumi
               </p>
             </div>
           </div>

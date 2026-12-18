@@ -61,7 +61,8 @@ export default function IntegrasiPage() {
     nama_pemohon: 'Budi Santoso',
     jenis_surat: 'Surat Keterangan Tidak Mampu (SKTM)',
     status: 'SELESAI',
-    disahkan_oleh: 'Lurah Kebonjati'
+    disahkan_oleh: `Lurah ${user?.kelurahan || 'Wilayah Aktif'}`,
+    mode: 'SIMULASI_UJI_COBA'
   }, null, 2));
   const [webhookResult, setWebhookResult] = useState(null);
   const [loadingWebhook, setLoadingWebhook] = useState(false);
