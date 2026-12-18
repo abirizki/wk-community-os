@@ -57,13 +57,30 @@ router.get('/ai-strategy', requireAuth, async (req, res) => {
 
 // GET /api/fasilitas/summary - 4 Pilar Daya Dukung Wilayah
 router.get('/summary', requireAuth, async (req, res) => {
+  const scope = resolveScope(req.session.user);
   try {
-    const scope = resolveScope(req.session.user);
     const result = await dayaDukungService.getComprehensiveCarryingCapacity(scope);
     res.json({ success: true, data: result });
   } catch (error) {
-    console.error('Error fetching carrying capacity summary:', error);
-    res.status(500).json({ success: false, message: 'Gagal memuat ringkasan daya dukung wilayah' });
+    console.warn('[Fasilitas] Fallback on carrying capacity summary:', error.message);
+    res.json({
+      success: true,
+      fallback: true,
+      data: {
+        scope,
+        timestamp: new Date().toISOString(),
+        index_daya_dukung: {
+          score: 0,
+          status: 'DATA BELUM TERISI',
+          color: 'amber',
+          komponen: { pendidikan: 0, kesehatan: 0, ekonomi: 0, sanitasi: 0 }
+        },
+        pendidikan: { overall_capacity_score: 0, jenjang: [], demografi_anak: {} },
+        kesehatan: { health_adequacy_score: 0, faskes: {}, populasi: {} },
+        ekonomi: { economic_vitality_score: 0, usaha: {}, ketenagakerjaan: {} },
+        sanitasi: { sanitation_health_score: 0, rt_list: [] }
+      }
+    });
   }
 });
 

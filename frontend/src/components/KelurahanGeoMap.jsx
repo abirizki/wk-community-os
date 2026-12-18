@@ -101,9 +101,11 @@ export default function KelurahanGeoMap({
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
+  const tileLayerRef = useRef(null);
   const markersLayerRef = useRef(null);
 
   const [scopeMode, setScopeMode] = useState(defaultScope);
+  const [basemap, setBasemap] = useState('voyager'); // 'voyager' | 'satellite'
   const [metricMode, setMetricMode] = useState(
     ['walikota', 'camat'].includes(roleMode) ? 'stunting' : 'wilayah'
   );
@@ -173,10 +175,15 @@ export default function KelurahanGeoMap({
       scrollWheelZoom: false
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19
-    }).addTo(map);
+    // CartoDB Voyager (CDN-backed, bebas blokir 403 OSM Tile Policy & tampilan peta bersih modern)
+    tileLayerRef.current = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      {
+        subdomains: 'abcd',
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 20
+      }
+    ).addTo(map);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
     mapInstanceRef.current = map;
@@ -184,9 +191,30 @@ export default function KelurahanGeoMap({
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      tileLayerRef.current = null;
       markersLayerRef.current = null;
     };
   }, []);
+
+  // Switch basemap dynamically (Carto Voyager / Esri Satellite)
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const layer = basemap === 'satellite'
+      ? L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { attribution: 'Tiles &copy; Esri', maxZoom: 19 }
+        )
+      : L.tileLayer(
+          'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+          { subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 20 }
+        );
+    layer.addTo(map);
+    tileLayerRef.current = layer;
+  }, [basemap]);
 
   // Re-render markers & fit bounds whenever scope, metric, or data changes
   useEffect(() => {
@@ -309,6 +337,24 @@ export default function KelurahanGeoMap({
             <option value="desil">Warna: Desil 1–2</option>
             <option value="sla">Warna: Kecepatan SLA</option>
           </select>
+
+          {/* Basemap Switcher (Peta Jalan / Satelit) */}
+          <div className="inline-flex rounded-xl bg-slate-200/70 p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setBasemap('voyager')}
+              className={`px-2 py-1 rounded-lg transition cursor-pointer ${basemap === 'voyager' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Peta
+            </button>
+            <button
+              type="button"
+              onClick={() => setBasemap('satellite')}
+              className={`px-2 py-1 rounded-lg transition cursor-pointer ${basemap === 'satellite' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Satelit
+            </button>
+          </div>
         </div>
       </div>
 

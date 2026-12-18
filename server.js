@@ -32,6 +32,7 @@ app.set('trust proxy', 1);
 // SECURITY CONFIGURATION (HELMET)
 // ==========================================
 app.use(helmet({
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],

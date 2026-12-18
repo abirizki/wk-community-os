@@ -74,7 +74,13 @@ class FasilitasRepository {
     }
     schoolQuery += ` GROUP BY jenjang`;
 
-    const [sekolahStats] = await pool.query(schoolQuery, schoolParams);
+    let sekolahStats = [];
+    try {
+      const [rows] = await pool.query(schoolQuery, schoolParams);
+      sekolahStats = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getPendidikanSummary sekolah warn:', e.code || e.message);
+    }
 
     // 2. Populasi nyata anak usia sekolah dan Proyeksi Kohort T+1 dari tabel warga
     let wargaQuery = `
@@ -115,7 +121,13 @@ class FasilitasRepository {
       wargaParams.push(scope.kelurahan);
     }
 
-    const [demografiAnak] = await pool.query(wargaQuery, wargaParams);
+    let demografiAnak = [];
+    try {
+      const [rows] = await pool.query(wargaQuery, wargaParams);
+      demografiAnak = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getPendidikanSummary warga warn:', e.code || e.message);
+    }
 
     return {
       kapasitas_jenjang: sekolahStats,
@@ -222,7 +234,13 @@ class FasilitasRepository {
       faskesQuery += ` AND rt = ?`;
       faskesParams.push(scope.rt);
     }
-    const [medisStats] = await pool.query(faskesQuery, faskesParams);
+    let medisStats = [];
+    try {
+      const [rows] = await pool.query(faskesQuery, faskesParams);
+      medisStats = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getKesehatanSummary faskes warn:', e.code || e.message);
+    }
 
     // 2. Populasi nyata siklus hidup (Balita, Baduta 1000 HPK, Lansia) dari tabel warga
     let wargaQuery = `
@@ -249,7 +267,13 @@ class FasilitasRepository {
       wargaQuery += ` AND kelurahan = ?`;
       wargaParams.push(scope.kelurahan);
     }
-    const [popStats] = await pool.query(wargaQuery, wargaParams);
+    let popStats = [];
+    try {
+      const [rows] = await pool.query(wargaQuery, wargaParams);
+      popStats = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getKesehatanSummary warga warn:', e.code || e.message);
+    }
 
     // 3. Ibu hamil & Proyeksi Kelahiran (T+1)
     let bumilStats = [{ total_ibu_hamil: 0, ibu_hamil_risti: 0, proyeksi_kelahiran_t1: 0 }];
@@ -432,7 +456,13 @@ class FasilitasRepository {
       bizQuery += ` AND kelurahan = ?`;
       bizParams.push(scope.kelurahan);
     }
-    const [bizStats] = await pool.query(bizQuery, bizParams);
+    let bizStats = [];
+    try {
+      const [rows] = await pool.query(bizQuery, bizParams);
+      bizStats = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getEntitasUsahaSummary usaha warn:', e.code || e.message);
+    }
 
     // 2. Populasi usia produktif (15-64 tahun) & pemuda masuk angkatan kerja baru
     let nakerQuery = `
@@ -464,7 +494,13 @@ class FasilitasRepository {
       nakerQuery += ` AND kelurahan = ?`;
       nakerParams.push(scope.kelurahan);
     }
-    const [nakerStats] = await pool.query(nakerQuery, nakerParams);
+    let nakerStats = [];
+    try {
+      const [rows] = await pool.query(nakerQuery, nakerParams);
+      nakerStats = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getEntitasUsahaSummary warga warn:', e.code || e.message);
+    }
 
     // 3. Jumlah keluarga Desil 1 & 2 per RW (Kebutuhan Akses Pangan Terjangkau & Graduasi Mandiri)
     let desilRentan = [];
@@ -616,7 +652,9 @@ class FasilitasRepository {
       sanitasiWhere += ' AND kk.rt = ?';
       sanitasiParams.push(scope.rt);
     }
-    const [sanitasiRows] = await pool.query(`
+    let sanitasiRows = [];
+    try {
+      const [rows] = await pool.query(`
       SELECT 
         kk.rt,
         kk.rw,
@@ -632,6 +670,10 @@ class FasilitasRepository {
       GROUP BY kk.rt, kk.rw
       ORDER BY kk.rw ASC, kk.rt ASC
     `, sanitasiParams);
+      sanitasiRows = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getSanitasiSummaryByRT sanitasi warn:', e.code || e.message);
+    }
 
     // 2. Data balita gizi kurang / stunting per RT dari posyandu
     let stuntingWhere = "WHERE p.status_gizi IN ('Gizi Buruk', 'Gizi Kurang')";
@@ -648,7 +690,9 @@ class FasilitasRepository {
       stuntingWhere += ' AND w.rt = ?';
       stuntingParams.push(scope.rt);
     }
-    const [stuntingRows] = await pool.query(`
+    let stuntingRows = [];
+    try {
+      const [rows] = await pool.query(`
       SELECT 
         w.rt,
         w.rw,
@@ -658,6 +702,10 @@ class FasilitasRepository {
       ${stuntingWhere}
       GROUP BY w.rt, w.rw
     `, stuntingParams);
+      stuntingRows = rows || [];
+    } catch (e) {
+      console.warn('[Fasilitas] getSanitasiSummaryByRT stunting warn:', e.code || e.message);
+    }
 
     return {
       sanitasi_rt: sanitasiRows,
