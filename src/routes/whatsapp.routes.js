@@ -22,6 +22,16 @@ router.get('/status', requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/whatsapp/verify-connection - Uji koneksi live ke Fonnte / WAHA (SuperAdmin)
+router.post('/verify-connection', requireAuth, requireRole('superadmin', 'admin_kelurahan'), async (req, res) => {
+  try {
+    const probe = await whatsappService.verifyLiveConnection();
+    res.json({ success: true, data: probe });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Gagal memverifikasi koneksi gateway WhatsApp' });
+  }
+});
+
 // POST /api/whatsapp/send-test - Kirim pesan pengujian langsung dari dashboard
 router.post('/send-test', requireAuth, requireRole('superadmin', 'admin_kelurahan', 'ketua_rw'), async (req, res) => {
   try {

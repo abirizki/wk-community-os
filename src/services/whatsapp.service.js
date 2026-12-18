@@ -114,9 +114,9 @@ class WhatsAppService {
       try {
         const response = await fetch('https://api.fonnte.com/send', {
           method: 'POST',
-          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined,
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
           headers: {
-            'Authorization': fonnteToken,
+            'Authorization': String(fonnteToken).trim(),
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -126,7 +126,8 @@ class WhatsAppService {
           })
         });
         responseData = await response.json().catch(() => ({}));
-        sendStatus = response.ok ? 'SENT' : 'FAILED';
+        // Fonnte mengembalikan HTTP 200 dengan { status: false, reason: '...' } saat token/device bermasalah
+        sendStatus = (response.ok && responseData?.status !== false) ? 'SENT' : 'FAILED';
       } catch (e) {
         sendStatus = 'FAILED';
         responseData = { error: e.message };
@@ -136,14 +137,19 @@ class WhatsAppService {
     else if (wahaUrl) {
       provider = 'WAHA';
       try {
-        const response = await fetch(`${wahaUrl.replace(/\/+$/, '')}/api/sendText`, {
+        const headers = { 'Content-Type': 'application/json' };
+        if (process.env.WAHA_API_KEY) {
+          headers['X-Api-Key'] = String(process.env.WAHA_API_KEY).trim();
+        }
+        const sessionName = String(process.env.WAHA_SESSION || 'default').trim();
+        const response = await fetch(`${String(wahaUrl).trim().replace(/\/+$/, '')}/api/sendText`, {
           method: 'POST',
-          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined,
-          headers: { 'Content-Type': 'application/json' },
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+          headers,
           body: JSON.stringify({
             chatId: `${normalizedPhone}@c.us`,
             text: message,
-            session: 'default'
+            session: sessionName
           })
         });
         responseData = await response.json().catch(() => ({}));
@@ -182,33 +188,97 @@ class WhatsAppService {
       target_phone: normalizedPhone,
       provider,
       status: sendStatus,
+      reason: sendStatus === 'FAILED' ? (responseData?.reason || responseData?.error || 'Gateway menolak pengiriman') : null,
       timestamp: log.created_at
     };
   }
 
   /**
-   * Notifikasi Pengesahan Surat Digital (dengan TTE QR Code)
+   * Verifikasi koneksi live ke Fonnte / WAHA dari server produksi
    */
-  async sendSuratNotification({ phone, nama, jenis_surat, nomor_surat, qr_code_hash, download_url }) {
+  async verifyLiveConnection() {
+    const fonnteToken = process.env.FONNTE_TOKEN;
+    const wahaUrl = process.env.WAHA_URL;
+
+    if (fonnteToken) {
+      try {
+        const res = await fetch('https://api.fonnte.com/device', {
+          method: 'POST',
+          headers: { Authorization: String(fonnteToken).trim() },
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
+        });
+        const data = await res.json().catch(() => ({}));
+        const connected = res.ok && data?.status !== false && String(data?.device_status || '').toLowerCase() !== 'disconnect';
+        return {
+          provider: 'FONNTE',
+          connected,
+          device: data?.device || process.env.WHATSAPP_SENDER_NUMBER || '-',
+          device_status: data?.device_status || (connected ? 'connect' : 'disconnect'),
+          quota: data?.quota ?? null,
+          detail: data?.reason || (connected ? 'Perangkat WhatsApp Fonnte aktif & siap kirim' : 'Perangkat terputus atau token tidak valid')
+        };
+      } catch (err) {
+        return { provider: 'FONNTE', connected: false, detail: err.message };
+      }
+    }
+
+    if (wahaUrl) {
+      try {
+        const sessionName = String(process.env.WAHA_SESSION || 'default').trim();
+        const headers = {};
+        if (process.env.WAHA_API_KEY) headers['X-Api-Key'] = String(process.env.WAHA_API_KEY).trim();
+        const res = await fetch(`${String(wahaUrl).trim().replace(/\/+$/, '')}/api/sessions/${encodeURIComponent(sessionName)}`, {
+          method: 'GET',
+          headers,
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
+        });
+        const data = await res.json().catch(() => ({}));
+        const connected = res.ok && String(data?.status || '').toUpperCase() === 'WORKING';
+        return {
+          provider: 'WAHA',
+          connected,
+          session: sessionName,
+          device_status: data?.status || 'UNKNOWN',
+          detail: connected ? 'Sesi WAHA WORKING & siap kirim' : `Status sesi WAHA: ${data?.status || res.status}`
+        };
+      } catch (err) {
+        return { provider: 'WAHA', connected: false, detail: err.message };
+      }
+    }
+
+    return {
+      provider: 'SIMULATOR',
+      connected: true,
+      device_status: 'SANDBOX',
+      detail: 'Mode Simulator aktif. Pasang FONNTE_TOKEN atau WAHA_URL di .env Hostinger untuk pengiriman WhatsApp nyata.'
+    };
+  }
+
+  /**
+   * Notifikasi Pengesahan Surat Digital (dengan TTE QR Code — Multi-Kelurahan)
+   */
+  async sendSuratNotification({ phone, nama, jenis_surat, nomor_surat, qr_code_hash, download_url, kelurahan = null }) {
     const formattedPhone = this.formatPhoneNumber(phone);
     if (!formattedPhone) return null;
+    const namaKel = kelurahan ? `Kelurahan ${kelurahan}` : 'Kelurahan Bumi Warga';
+    const baseUrl = process.env.APP_URL || process.env.FRONTEND_ORIGIN || 'https://bumiwarga.sukabumikota.go.id';
 
     const message = 
-`🏛️ *LAYANAN SURAT KELURAHAN BUMI WARGA*
+`🏛️ *LAYANAN SURAT ${namaKel.toUpperCase()}*
 
 Yth. Bpk/Ibu *${nama || 'Warga'}*,
 
 Kabar baik! Permohonan surat keterangan Anda telah disetujui dan disahkan oleh Lurah:
 
 📄 *Jenis Surat:* ${jenis_surat}
-🔢 *Nomor Surat:* ${nomor_surat || '470/SKTM/2026'}
+🔢 *Nomor Surat:* ${nomor_surat || 'Terverifikasi'}
 🔐 *Validasi TTE QR:* ${qr_code_hash ? qr_code_hash.substring(0, 16) + '...' : 'Terverifikasi Digital'}
 
 Dokumen resmi siap diunduh secara mandiri:
-🌐 ${download_url || 'https://bumiwarga.sukabumikota.go.id/dashboard/dokumen'}
+🌐 ${download_url || `${baseUrl.replace(/\/+$/, '')}/dashboard/dokumen`}
 
-_Terima kasih telah menggunakan Layanan Digital Mandiri Warga._
-_Pemerintah Kelurahan Kebonjati, Kota Sukabumi_`;
+_Terima kasih telah menggunakan Layanan Digital Mandiri BumiWarga._
+_Pemerintah ${namaKel}, Kota Sukabumi_`;
 
     return await this.dispatchMessage({
       phone: formattedPhone,
