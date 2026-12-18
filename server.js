@@ -40,6 +40,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
       imgSrc: ["'self'", "data:", "https:"],
+      mediaSrc: ["'self'", "data:", "blob:"],
       connectSrc: [
         "'self'",
         "https://fonts.googleapis.com",

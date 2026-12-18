@@ -13,36 +13,54 @@
  */
 
 const pool = require('../db/pool');
+const { DATA_KECAMATAN, DATA_KELURAHAN } = require('../../database/migrate_multitenancy_sukabumi');
 
-function extractSuffix4(kodeKelurahan) {
+function extractSuffix6(kodeKelurahan) {
   const digits = String(kodeKelurahan || '').replace(/\D/g, '');
-  return (digits.slice(-4) || '0000').padStart(4, '0');
+  // Ambil 6 digit terakhir (kode kecamatan 2 digit + kode kelurahan 4 digit) agar unik untuk semua 33 kelurahan
+  return (digits.slice(-6) || '000000').padStart(6, '0');
 }
 
 function buildPrefixes(kodeKelurahan) {
-  const suffix = extractSuffix4(kodeKelurahan);
+  const suffix = extractSuffix6(kodeKelurahan);
   return {
     suffix,
-    kkPrefix: `9900${suffix}`,
-    nikPrefix: `9900${suffix}`,
+    kkPrefix: `99${suffix}`,
+    nikPrefix: `99${suffix}`,
     tag: `[DEMO_SANDBOX:${kodeKelurahan}]`
   };
 }
 
 async function resolveTenantInfo(kodeKelurahan) {
-  const [rows] = await pool.query(
-    `SELECT wk.kode_kelurahan, wk.nama_kelurahan, wk.kode_kecamatan,
-            COALESCE(wc.nama_kecamatan, 'Cikole') AS nama_kecamatan
-     FROM wilayah_kelurahan wk
-     LEFT JOIN wilayah_kecamatan wc ON wk.kode_kecamatan = wc.kode_kecamatan
-     WHERE wk.kode_kelurahan = ?
-     LIMIT 1`,
-    [kodeKelurahan]
-  );
-  if (!rows || rows.length === 0) {
-    throw new Error(`Kelurahan dengan kode '${kodeKelurahan}' tidak ditemukan di master wilayah.`);
+  // 1. Coba dari tabel MySQL wilayah_kelurahan terlebih dahulu
+  try {
+    const [rows] = await pool.query(
+      `SELECT wk.kode_kelurahan, wk.nama_kelurahan, wk.kode_kecamatan,
+              COALESCE(wc.nama_kecamatan, 'Cikole') AS nama_kecamatan
+       FROM wilayah_kelurahan wk
+       LEFT JOIN wilayah_kecamatan wc ON wk.kode_kecamatan = wc.kode_kecamatan
+       WHERE wk.kode_kelurahan = ?
+       LIMIT 1`,
+      [kodeKelurahan]
+    );
+    if (rows && rows.length > 0) return rows[0];
+  } catch (_err) {
+    // Lanjut ke katalog master wilayahRepository
   }
-  return rows[0];
+
+  // 2. Fallback pasti ke konstanta resmi 33 Kelurahan Kota Sukabumi (DATA_KELURAHAN)
+  const match = (DATA_KELURAHAN || []).find(k => String(k.kode_kelurahan) === String(kodeKelurahan));
+  if (match) {
+    const parentKec = (DATA_KECAMATAN || []).find(c => String(c.kode_kecamatan) === String(match.kode_kecamatan));
+    return {
+      kode_kelurahan: match.kode_kelurahan,
+      nama_kelurahan: match.nama_kelurahan,
+      kode_kecamatan: match.kode_kecamatan,
+      nama_kecamatan: parentKec?.nama_kecamatan || 'Cikole'
+    };
+  }
+
+  throw new Error(`Kelurahan dengan kode '${kodeKelurahan}' tidak ditemukan di master wilayah.`);
 }
 
 async function safeCount(sql, params) {
