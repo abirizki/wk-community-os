@@ -57,8 +57,8 @@ export default function AIStrategyRoleCard({
     try {
       setRefreshing(true);
       const [kasRes, pbbRes, aduanRes] = await Promise.allSettled([
-        api.get(`/keuangan/rekap?rw=${rwScope}${role === 'ketua_rt' ? `&rt=${rtScope}` : ''}`),
-        api.get(`/pbb?limit=50&rw=${rwScope}${role === 'ketua_rt' ? `&rt=${rtScope}` : ''}`),
+        api.get(`/keuangan/summary?rw=${rwScope}${role === 'ketua_rt' ? `&rt=${rtScope}` : ''}`),
+        api.get(`/pbb/list?limit=50&rw=${rwScope}${role === 'ketua_rt' ? `&rt=${rtScope}` : ''}`),
         api.get(`/pengaduan?status=SEMUA`)
       ]);
 

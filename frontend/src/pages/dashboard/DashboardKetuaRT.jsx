@@ -2690,6 +2690,22 @@ export default function DashboardKetuaRT() {
         actionDescription={pinModal.description}
         officerRole="Ketua RT"
       />
+
+      {/* Modal Kupon Aktivasi Warga (One-Time Pass + Scan QR KK) */}
+      <ActivationCouponModal
+        isOpen={showActivationModal}
+        onClose={() => setShowActivationModal(false)}
+      />
+
+      {/* Modal Scan QR KK & Input Warga Baru */}
+      <ScanAndRegisterWargaModal
+        isOpen={showScanRegisterModal}
+        onClose={() => setShowScanRegisterModal(false)}
+        onSuccess={() => {
+          setShowScanRegisterModal(false);
+          if (typeof loadRTData === 'function') loadRTData();
+        }}
+      />
     </div>
   );
 }
