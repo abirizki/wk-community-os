@@ -121,6 +121,7 @@ async function injectDemoData(kodeKelurahan) {
   let dokumenInserted = 0;
   let pengaduanInserted = 0;
   let bansosInserted = 0;
+  const warnings = [];
 
   for (const fam of families) {
     const noKk = `${kkPrefix}000000${fam.idx}`;
@@ -129,18 +130,20 @@ async function injectDemoData(kodeKelurahan) {
     const nikChild = `${nikPrefix}000300${fam.idx}`;
     const alamat = `Jl. Raya ${kel} No. ${Number(fam.idx) * 7} RT ${fam.rt}/RW ${fam.rw} ${tag}`;
 
-    // 1. Kartu Keluarga
+    // 1. Kartu Keluarga (skema standar tanpa kolom kode_pos agar kompatibel semua versi DB)
     try {
       const [resKk] = await pool.execute(
         `INSERT IGNORE INTO kartu_keluarga
-          (no_kk, kepala_keluarga, alamat, rt, rw, kelurahan, kecamatan, kota, provinsi, kode_pos)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'Kota Sukabumi', 'Jawa Barat', '43111')`,
+          (no_kk, kepala_keluarga, alamat, rt, rw, kelurahan, kecamatan, kota, provinsi)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'Kota Sukabumi', 'Jawa Barat')`,
         [noKk, fam.kkHead, alamat, fam.rt, fam.rw, kel, kec]
       );
       if (resKk.affectedRows > 0) kkInserted += 1;
-    } catch (_err) {}
+    } catch (err) {
+      warnings.push(`kk:${err.code || err.message}`);
+    }
 
-    // 2. Anggota Warga (3 orang per KK = 24 warga)
+    // 2. Anggota Warga (3 orang per KK = 24 warga; ENUM pendidikan_terakhir resmi)
     const members = [
       {
         nik: nikHead,
@@ -165,7 +168,7 @@ async function injectDemoData(kodeKelurahan) {
         nama: fam.child,
         jk: Number(fam.idx) % 2 === 0 ? 'P' : 'L',
         dob: fam.childDob,
-        edu: Number(fam.idx) <= 4 || Number(fam.idx) === 6 ? 'Belum Sekolah' : 'Pelajar',
+        edu: Number(fam.idx) <= 4 || Number(fam.idx) === 6 ? 'Tidak/Belum Sekolah' : 'SD',
         job: 'Belum/Tidak Bekerja',
         hub: 'Anak'
       }
@@ -197,7 +200,9 @@ async function injectDemoData(kodeKelurahan) {
           ]
         );
         if (resW.affectedRows > 0) wargaInserted += 1;
-      } catch (_err) {}
+      } catch (err) {
+        warnings.push(`warga:${err.code || err.message}`);
+      }
     }
 
     // 3. Desil Keluarga
@@ -208,9 +213,11 @@ async function injectDemoData(kodeKelurahan) {
          VALUES (?, ?, ?, 'VERIFIED_KELURAHAN', 'PDAM/Leding', 'Jamban Pribadi Leher Angsa', 'Septic Tank Standar')`,
         [noKk, fam.desil, fam.desil]
       );
-    } catch (_err) {}
+    } catch (err) {
+      warnings.push(`desil:${err.code || err.message}`);
+    }
 
-    // 4. Posyandu untuk 4 balita pertama
+    // 4. Posyandu untuk 4 balita pertama (ENUM status_gizi resmi: 'Gizi Kurang' | 'Normal')
     if (['01', '02', '04', '06'].includes(fam.idx)) {
       try {
         const [existsPos] = await pool.query(
@@ -233,50 +240,54 @@ async function injectDemoData(kodeKelurahan) {
               fam.isStunting ? 9.8 : 12.1,
               fam.isStunting ? 81.5 : 87.0,
               46.5,
-              fam.isStunting ? 'Gizi Kurang' : 'Gizi Baik',
+              fam.isStunting ? 'Gizi Kurang' : 'Normal',
               `Kader Posyandu ${kel}`,
               `${tag} Pemantauan tumbuh kembang demo`
             ]
           );
           posyanduInserted += 1;
         }
-      } catch (_err) {}
+      } catch (err) {
+        warnings.push(`posyandu:${err.code || err.message}`);
+      }
     }
   }
 
-  // 5. Permohonan Surat (5 berkas lintas status agar antrean Lurah & Admin langsung hidup)
+  // 5. Permohonan Surat (ENUM status resmi: SUBMITTED | VERIFYING | APPROVED)
   const sampleDocs = [
-    { idx: '01', jenis: 'Surat Keterangan Domisili', status: 'READY_TTE', step: 'KELURAHAN', keperluan: `Pengurusan rekening & administrasi ${tag}` },
-    { idx: '02', jenis: 'Surat Keterangan Tidak Mampu (SKTM)', status: 'READY_TTE', step: 'KELURAHAN', keperluan: `Keringanan biaya pendidikan anak ${tag}` },
-    { idx: '03', jenis: 'Surat Keterangan Usaha (SKU)', status: 'PENDING_RT', step: 'RT', keperluan: `Pengajuan KUR UMKM lokal ${tag}` },
+    { idx: '01', jenis: 'Surat Keterangan Domisili', status: 'VERIFYING', step: 'KELURAHAN', keperluan: `Pengurusan rekening & administrasi ${tag}` },
+    { idx: '02', jenis: 'Surat Keterangan Tidak Mampu (SKTM)', status: 'VERIFYING', step: 'KELURAHAN', keperluan: `Keringanan biaya pendidikan anak ${tag}` },
+    { idx: '03', jenis: 'Surat Keterangan Usaha (SKU)', status: 'SUBMITTED', step: 'RT', keperluan: `Pengajuan KUR UMKM lokal ${tag}` },
     { idx: '04', jenis: 'Surat Pengantar SKCK', status: 'APPROVED', step: 'COMPLETED', keperluan: `Lamaran pekerjaan ${tag}` },
     { idx: '05', jenis: 'Surat Keterangan Domisili', status: 'APPROVED', step: 'COMPLETED', keperluan: `Mutasi sekolah ${tag}` }
   ];
 
   for (const d of sampleDocs) {
     const nikPemohon = `${nikPrefix}000100${d.idx}`;
-    const fam = families.find(f => f.idx === d.idx) || families[0];
+    const noReg = `DEMO-${nikPrefix.slice(-6)}-${d.idx}`;
     try {
       const [existsDoc] = await pool.query(
-        'SELECT id FROM dokumen_request WHERE nik_pemohon = ? AND jenis_dokumen = ? LIMIT 1',
-        [nikPemohon, d.jenis]
+        'SELECT id FROM dokumen_request WHERE nomor_registrasi = ? LIMIT 1',
+        [noReg]
       );
       if (existsDoc.length === 0) {
         await pool.execute(
           `INSERT INTO dokumen_request
-            (nik_pemohon, nama_pemohon, jenis_dokumen, keperluan, status, approval_step, rt, rw, kelurahan)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [nikPemohon, fam.kkHead, d.jenis, d.keperluan, d.status, d.step, fam.rt, fam.rw, kel]
+            (nomor_registrasi, nik_pemohon, jenis_surat, keperluan, status, approval_step)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [noReg, nikPemohon, d.jenis, d.keperluan, d.status, d.step]
         );
         dokumenInserted += 1;
       }
-    } catch (_err) {}
+    } catch (err) {
+      warnings.push(`dokumen:${err.code || err.message}`);
+    }
   }
 
-  // 6. Pengaduan Warga (3 tiket)
+  // 6. Pengaduan Warga (ENUM status resmi: PENDING | PROCESSING | RESOLVED)
   const sampleComplaints = [
-    { idx: '01', judul: `Lampu PJU Padam di Gang RT 001 ${kel}`, kategori: 'Infrastruktur', status: 'OPEN' },
-    { idx: '03', judul: `Saluran Drainase Tersumbat RW 001 ${kel}`, kategori: 'Lingkungan', status: 'IN_PROGRESS' },
+    { idx: '01', judul: `Lampu PJU Padam di Gang RT 001 ${kel}`, kategori: 'Infrastruktur', status: 'PENDING' },
+    { idx: '03', judul: `Saluran Drainase Tersumbat RW 001 ${kel}`, kategori: 'Lingkungan', status: 'PROCESSING' },
     { idx: '05', judul: `Jadwal Fogging Demam Berdarah RT 003 ${kel}`, kategori: 'Kesehatan', status: 'RESOLVED' }
   ];
 
@@ -295,34 +306,44 @@ async function injectDemoData(kodeKelurahan) {
         );
         pengaduanInserted += 1;
       }
-    } catch (_err) {}
+    } catch (err) {
+      warnings.push(`pengaduan:${err.code || err.message}`);
+    }
   }
 
-  // 7. Bansos untuk KK Desil 1-2
+  // 7. Bansos untuk KK Desil 1-2 (ENUM jenis_bansos resmi: 'BPNT' | 'PKH' | dll.)
   for (const idx of ['01', '02', '06']) {
     const fam = families.find(f => f.idx === idx);
     const nikPenerima = `${nikPrefix}000100${idx}`;
     const noKk = `${kkPrefix}000000${idx}`;
+    const noPengajuan = `BNS-DEMO-${nikPrefix.slice(-6)}-${idx}`;
     try {
       const [existsB] = await pool.query(
-        'SELECT id FROM bansos_pengajuan WHERE nik_penerima = ? LIMIT 1',
-        [nikPenerima]
+        'SELECT id FROM bansos_pengajuan WHERE nomor_pengajuan = ? LIMIT 1',
+        [noPengajuan]
       );
       if (existsB.length === 0) {
         await pool.execute(
           `INSERT INTO bansos_pengajuan
-            (nik_penerima, no_kk, nama_penerima, jenis_bansos, status, approval_step, rt, rw, catatan)
-           VALUES (?, ?, ?, 'BPNT / Sembako', 'PENDING_KELURAHAN', 'KELURAHAN', ?, ?, ?)`,
-          [nikPenerima, noKk, fam.kkHead, fam.rt, fam.rw, `${tag} Pengajuan bansos demo`]
+            (nomor_pengajuan, no_kk, nik_penerima, nama_penerima, jenis_bansos, alasan_pengajuan, status, approval_step, rt, rw)
+           VALUES (?, ?, ?, ?, 'BPNT', ?, 'PENDING_KELURAHAN', 'KELURAHAN', ?, ?)`,
+          [noPengajuan, noKk, nikPenerima, fam.kkHead, `${tag} Pengajuan bansos demo keluarga Desil ${fam.desil}`, fam.rt, fam.rw]
         );
         bansosInserted += 1;
       }
-    } catch (_err) {}
+    } catch (err) {
+      warnings.push(`bansos:${err.code || err.message}`);
+    }
+  }
+
+  if (warnings.length > 0) {
+    console.warn(`[DemoSandbox] Warnings for ${kodeKelurahan}:`, [...new Set(warnings)].slice(0, 8));
   }
 
   const statusAfter = await getDemoStatus(kodeKelurahan);
   return {
     ...statusAfter,
+    warnings: [...new Set(warnings)].slice(0, 5),
     inserted: {
       kk: kkInserted,
       warga: wargaInserted,
