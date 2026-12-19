@@ -483,7 +483,9 @@ async function autoPatchDatabase() {
       "last_login_at TIMESTAMP NULL DEFAULT NULL",
       "login_method VARCHAR(50) NULL",
       "is_nik_sementara TINYINT(1) NOT NULL DEFAULT 0",
-      "nik_definitif_updated_at TIMESTAMP NULL DEFAULT NULL"
+      "nik_definitif_updated_at TIMESTAMP NULL DEFAULT NULL",
+      "status_ikd ENUM('BELUM', 'TERAKTIVASI', 'TERKENDALA') NOT NULL DEFAULT 'BELUM'",
+      "ikd_verified_at TIMESTAMP NULL DEFAULT NULL"
     ];
     for (const wCol of wargaSocialCols) {
       try {

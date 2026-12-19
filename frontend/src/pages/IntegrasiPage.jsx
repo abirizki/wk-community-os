@@ -71,10 +71,52 @@ export default function IntegrasiPage() {
   const [satuDataExport, setSatuDataExport] = useState(null);
   const [loadingExport, setLoadingExport] = useState(false);
 
+  // Fase 1: IKD Coverage & Perlinsos SIKS-NG
+  const [ikdData, setIkdData] = useState(null);
+  const [loadingIkd, setLoadingIkd] = useState(false);
+  const [updatingIkdNik, setUpdatingIkdNik] = useState('');
+  const [siksSummary, setSiksSummary] = useState(null);
+  const [showIkdTable, setShowIkdTable] = useState(false);
+
+  const fetchFase1Ecosystem = async () => {
+    setLoadingIkd(true);
+    try {
+      const [ikdRes, siksRes] = await Promise.allSettled([
+        api.get('/integrasi/ikd/coverage'),
+        api.get('/integrasi/perlinsos/siks-ng-export?format=json')
+      ]);
+      if (ikdRes.status === 'fulfilled' && ikdRes.value?.data) {
+        setIkdData(ikdRes.value.data);
+      }
+      if (siksRes.status === 'fulfilled' && siksRes.value?.data) {
+        setSiksSummary(siksRes.value.data);
+      }
+    } catch (_e) {
+      // graceful fallback
+    } finally {
+      setLoadingIkd(false);
+    }
+  };
+
+  const handleUpdateIkdStatus = async (nik, nextStatus) => {
+    setUpdatingIkdNik(nik);
+    setError('');
+    try {
+      await api.patch(`/integrasi/ikd/warga/${encodeURIComponent(nik)}`, { status_ikd: nextStatus });
+      setSuccessMsg(`Status IKD warga berhasil diperbarui menjadi ${nextStatus}.`);
+      fetchFase1Ecosystem();
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Gagal memperbarui status IKD.');
+    } finally {
+      setUpdatingIkdNik('');
+    }
+  };
+
   // Load Initial Data
   useEffect(() => {
     fetchDukcapilLogs();
     fetchPartnerData();
+    fetchFase1Ecosystem();
   }, []);
 
   const fetchDukcapilLogs = async () => {
@@ -257,6 +299,197 @@ export default function IntegrasiPage() {
           <span>{successMsg}</span>
         </div>
       )}
+
+      {/* ══════════════════════════════════════
+          FASE 1: KOLABORASI IKD · PERLINSOS (SIKS-NG/DTSEN) · SADA JABAR
+         ══════════════════════════════════════ */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                SIAP PRODUKSI · FASE 1
+              </span>
+              <span className="text-[11px] text-slate-500">Tanpa Ketergantungan PKS Pusat</span>
+            </div>
+            <h2 className="text-base font-extrabold text-slate-900 mt-1">
+              Kolaborasi Ekosistem Pemerintah: IKD Dukcapil · Perlinsos/SIKS-NG · SADA Jabar
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={fetchFase1Ecosystem}
+            disabled={loadingIkd}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw size={13} className={loadingIkd ? 'animate-spin' : ''} /> Muat Ulang
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* 1. Cakupan Aktivasi IKD (Permendagri 72/2022) */}
+          <div className="p-4 rounded-xl bg-sky-50/60 border border-sky-200/80 flex flex-col justify-between space-y-3">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                  <Smartphone size={15} className="text-sky-600" /> Cakupan Aktivasi IKD
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-sky-800 border border-sky-200">
+                  Permendagri 72/2022
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <span className="text-2xl font-black text-sky-900">
+                  {ikdData?.summary?.persentase_cakupan ?? 0}%
+                </span>
+                <span className="text-[11px] text-sky-700">
+                  ({ikdData?.summary?.teraktivasi ?? 0} / {ikdData?.summary?.total_wajib_ktp ?? 0} Wajib KTP)
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-sky-200/70 overflow-hidden mt-2">
+                <div
+                  className="h-full bg-sky-600 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, ikdData?.summary?.persentase_cakupan ?? 0)}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-600 mt-2">
+                <span>Belum: <strong>{ikdData?.summary?.belum ?? 0}</strong></span>
+                <span>Terkendala: <strong className="text-amber-700">{ikdData?.summary?.terkendala ?? 0}</strong></span>
+                <span>Target: <strong>30%</strong></span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowIkdTable(v => !v)}
+              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <UserCheck size={14} /> {showIkdTable ? 'Sembunyikan Daftar Jemput Bola IKD' : 'Kelola Jemput Bola Aktivasi IKD'}
+            </button>
+          </div>
+
+          {/* 2. Ekspor Template SIKS-NG / DTSEN (Perlinsos Kemensos) */}
+          <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex flex-col justify-between space-y-3">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                  <FileCheck2 size={15} className="text-emerald-600" /> Perlinsos &amp; SIKS-NG / DTSEN
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200">
+                  Desil 1–4
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <span className="text-2xl font-black text-emerald-900">
+                  {siksSummary?.total_kk_prioritas ?? 0}
+                </span>
+                <span className="text-[11px] text-emerald-700">KK Prioritas Siap Unggah SIKS-NG</span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                Format CSV (UTF-8 Excel) siap impor ke operator <strong>SIKS-NG &amp; Dinsos Kota Sukabumi</strong> lengkap dengan Desil DTSEN, sanitasi, &amp; status IKD.
+              </p>
+            </div>
+            <a
+              href="/api/integrasi/perlinsos/siks-ng-export?format=csv"
+              className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <Download size={14} /> Unduh CSV Template SIKS-NG / DTSEN
+            </a>
+          </div>
+
+          {/* 3. Open Data SADA Jabar (Perpres 39/2019 SDI) */}
+          <div className="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200/80 flex flex-col justify-between space-y-3">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                  <Database size={15} className="text-indigo-600" /> Open Data SADA Jabar
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200">
+                  Perpres 39/2019
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <span className="text-2xl font-black text-indigo-900">33</span>
+                <span className="text-[11px] text-indigo-700">Kelurahan · Agregat Bebas PII</span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                Paket JSON berstandar <strong>Satu Data Indonesia (SDI)</strong> mencakup demografi, stunting, Desil 1–2, SLA, &amp; cakupan IKD untuk Diskominfo Jabar.
+              </p>
+            </div>
+            <a
+              href="/api/integrasi/satudata/export?kode_kota=32.72&download=1"
+              className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <Download size={14} /> Unduh Paket JSON SADA Jabar (SDI)
+            </a>
+          </div>
+        </div>
+
+        {/* Interactive IKD Jemput Bola Table */}
+        {showIkdTable && (
+          <div className="pt-3 border-t border-slate-100 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-slate-800">
+                Daftar Prioritas Jemput Bola Aktivasi IKD (Klik status untuk memperbarui)
+              </h3>
+              <span className="text-[11px] text-slate-500">Menampilkan maks. 25 warga wajib KTP</span>
+            </div>
+            {(!ikdData?.warga_list || ikdData.warga_list.length === 0) ? (
+              <p className="text-xs text-slate-500 py-3 text-center">Belum ada data warga wajib KTP pada cakupan wilayah ini.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 text-[11px] text-slate-600 uppercase">
+                    <tr>
+                      <th className="py-2 px-3">Nama Warga</th>
+                      <th className="py-2 px-3">Wilayah</th>
+                      <th className="py-2 px-3">Status IKD</th>
+                      <th className="py-2 px-3 text-right">Ubah Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {ikdData.warga_list.map(w => (
+                      <tr key={w.nik} className="hover:bg-slate-50/70">
+                        <td className="py-2 px-3 font-semibold text-slate-800">{w.nama}</td>
+                        <td className="py-2 px-3 text-slate-600">RT {w.rt}/RW {w.rw} · {w.kelurahan}</td>
+                        <td className="py-2 px-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            w.status_ikd === 'TERAKTIVASI'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : w.status_ikd === 'TERKENDALA'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}>
+                            {w.status_ikd}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-right space-x-1">
+                          {['TERAKTIVASI', 'TERKENDALA', 'BELUM'].map(st => (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={updatingIkdNik === w.nik || w.status_ikd === st}
+                              onClick={() => handleUpdateIkdStatus(w.nik, st)}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer disabled:opacity-40 ${
+                                st === 'TERAKTIVASI'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                  : st === 'TERKENDALA'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {st === 'TERAKTIVASI' ? 'Aktif' : st === 'TERKENDALA' ? 'Kendala' : 'Belum'}
+                            </button>
+                          ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* ══════════════════════════════════════
           STATUS CARDS
