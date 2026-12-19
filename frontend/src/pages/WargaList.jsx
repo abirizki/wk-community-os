@@ -574,9 +574,21 @@ export default function WargaList() {
 
             
             {showQRScanner && (
-              <div className="mb-4 rounded-xl overflow-hidden border border-outline-variant">
-                <Scanner onResult={(text) => handleQRScan(text)} onError={(e) => console.log(e)} />
-                <button type="button" onClick={() => setShowQRScanner(false)} className="w-full py-2 bg-surface-container-highest text-sm font-bold">Tutup Scanner</button>
+              <div className="mb-4 rounded-xl overflow-hidden border border-outline-variant bg-slate-900">
+                <div className="aspect-video max-h-56">
+                  <Scanner
+                    onScan={(detected) => {
+                      const raw = Array.isArray(detected) ? (detected[0]?.rawValue || '') : (detected?.rawValue || String(detected || ''));
+                      if (raw) handleQRScan(raw);
+                    }}
+                    onError={(e) => {
+                      console.warn('QR Scanner error:', e);
+                      setError('Kamera tidak dapat diakses. Pastikan izin kamera diizinkan pada browser HTTPS.');
+                    }}
+                    styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
+                  />
+                </div>
+                <button type="button" onClick={() => setShowQRScanner(false)} className="w-full py-2 bg-surface-container-highest text-sm font-bold cursor-pointer">Tutup Scanner</button>
               </div>
             )}
 

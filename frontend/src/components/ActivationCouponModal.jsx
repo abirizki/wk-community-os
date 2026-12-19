@@ -303,8 +303,11 @@ export default function ActivationCouponModal({ isOpen, onClose, defaultNik = ''
                       <div className="rounded-xl overflow-hidden aspect-video max-h-48">
                         <Scanner
                           onScan={(res) => handleScanInsideModal(res)}
-                          onError={(err) => console.warn(err)}
-                          styles={{ container: { width: '100%', height: '100%' } }}
+                          onError={(err) => {
+                            console.warn('Coupon QR Scanner error:', err);
+                            setErrorMsg('Kamera pemindai tidak dapat dibuka. Pastikan izin kamera aktif pada browser HTTPS, atau ketik NIK / No. KK secara manual.');
+                          }}
+                          styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
                         />
                       </div>
                     </div>
@@ -313,7 +316,7 @@ export default function ActivationCouponModal({ isOpen, onClose, defaultNik = ''
                   {/* Input NIK & Tombol Scan QR */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center px-1">
-                      <label className="text-xs font-bold text-slate-700">NIK Warga (16 Digit) *</label>
+                      <label className="text-xs font-bold text-slate-700">NIK atau Nomor KK Warga (16 Digit) *</label>
                       <button
                         type="button"
                         onClick={() => setShowQrScanner(!showQrScanner)}

@@ -264,7 +264,10 @@ export default function ScanAndRegisterWargaModal({
                     <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500/50 shadow-inner bg-black aspect-video max-h-64 flex items-center justify-center">
                       <Scanner
                         onScan={(result) => handleScan(result)}
-                        onError={(err) => console.warn('QR Scanner warn:', err)}
+                        onError={(err) => {
+                          console.warn('QR Scanner warn:', err);
+                          setScanError('Kamera tidak dapat diakses. Pastikan izin kamera aktif di browser (HTTPS) atau gunakan tab Formulir Input Warga Baru.');
+                        }}
                         styles={{
                           container: { width: '100%', height: '100%' },
                           video: { objectFit: 'cover' }

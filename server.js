@@ -36,13 +36,18 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", "blob:"],
+      workerSrc: ["'self'", "blob:"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-      imgSrc: ["'self'", "data:", "https:"],
+      imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "data:", "blob:"],
       connectSrc: [
         "'self'",
+        "data:",
+        "blob:",
+        "https://fastly.jsdelivr.net",
+        "https://cdn.jsdelivr.net",
         "https://fonts.googleapis.com",
         "https://fonts.gstatic.com",
         "https://*.googleapis.com",

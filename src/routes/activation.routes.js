@@ -9,6 +9,57 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
 const { requireAuth, requireRole } = require('../middleware/auth.middleware');
+const { DATA_KELURAHAN } = require('../../database/migrate_multitenancy_sukabumi');
+
+function resolveWilayahCodes(kelurahanName) {
+  const norm = String(kelurahanName || '').trim().toLowerCase();
+  const match = (DATA_KELURAHAN || []).find(k => String(k.nama_kelurahan || '').toLowerCase() === norm);
+  return {
+    kode_kelurahan: match?.kode_kelurahan || '32.72.03.1004',
+    kode_kecamatan: match?.kode_kecamatan || '32.72.03'
+  };
+}
+
+async function upsertCitizenUser({ cleanNik, passwordHash, targetWarga }) {
+  const { kode_kelurahan, kode_kecamatan } = resolveWilayahCodes(targetWarga.kelurahan);
+  const [uRows] = await pool.execute('SELECT id FROM users WHERE username = ? LIMIT 1', [cleanNik]);
+  let userId = null;
+
+  if (uRows.length > 0) {
+    userId = uRows[0].id;
+    try {
+      await pool.execute(
+        `UPDATE users
+         SET password_hash = ?, status = 'active', must_change_password = 0, nama = ?,
+             rt = ?, rw = ?, no_kk = ?, kode_kelurahan = ?, kode_kecamatan = ?
+         WHERE id = ?`,
+        [passwordHash, targetWarga.nama, targetWarga.rt || '001', targetWarga.rw || '001', targetWarga.no_kk || null, kode_kelurahan, kode_kecamatan, userId]
+      );
+    } catch (_colErr) {
+      await pool.execute(
+        `UPDATE users SET password_hash = ?, status = 'active', must_change_password = 0, nama = ? WHERE id = ?`,
+        [passwordHash, targetWarga.nama, userId]
+      );
+    }
+  } else {
+    try {
+      const [ins] = await pool.execute(
+        `INSERT INTO users (username, password_hash, nama, role, rt, rw, no_kk, kode_kelurahan, kode_kecamatan, status, must_change_password)
+         VALUES (?, ?, ?, 'warga', ?, ?, ?, ?, ?, 'active', 0)`,
+        [cleanNik, passwordHash, targetWarga.nama, targetWarga.rt || '001', targetWarga.rw || '001', targetWarga.no_kk || null, kode_kelurahan, kode_kecamatan]
+      );
+      userId = ins.insertId;
+    } catch (_colErr) {
+      const [ins] = await pool.execute(
+        `INSERT INTO users (username, password_hash, nama, role, rt, rw, status, must_change_password)
+         VALUES (?, ?, ?, 'warga', ?, ?, 'active', 0)`,
+        [cleanNik, passwordHash, targetWarga.nama, targetWarga.rt || '001', targetWarga.rw || '001']
+      );
+      userId = ins.insertId;
+    }
+  }
+  return userId;
+}
 
 const router = express.Router();
 
@@ -69,23 +120,39 @@ router.post(
         return res.status(400).json({ success: false, message: 'NIK wajib 16 digit angka.' });
       }
 
-      const cleanNik = String(nik).trim();
+      const cleanNik = String(nik).replace(/\D/g, '').trim();
+      if (cleanNik.length !== 16) {
+        return res.status(400).json({ success: false, message: 'NIK atau Nomor KK wajib 16 digit angka.' });
+      }
       const currentUser = req.session.user;
 
-      // Cari data warga di database
-      const [wRows] = await pool.execute(
-        'SELECT id, nik, no_kk, nama, rt, rw, alamat, user_id FROM warga WHERE nik = ? LIMIT 1',
+      // Cari data warga berdasarkan NIK, atau fallback otomatis jika petugas memindai QR Kartu Keluarga (No. KK)
+      let [wRows] = await pool.execute(
+        'SELECT id, nik, no_kk, nama, rt, rw, kelurahan, alamat, user_id FROM warga WHERE nik = ? LIMIT 1',
         [cleanNik]
       );
 
       if (wRows.length === 0) {
+        const [kkRows] = await pool.execute(
+          `SELECT id, nik, no_kk, nama, rt, rw, kelurahan, alamat, user_id
+           FROM warga
+           WHERE no_kk = ?
+           ORDER BY FIELD(status_hubungan_keluarga, 'Kepala Keluarga', 'Suami', 'Istri', 'Anak') ASC, id ASC
+           LIMIT 1`,
+          [cleanNik]
+        );
+        wRows = kkRows;
+      }
+
+      if (wRows.length === 0) {
         return res.status(404).json({
           success: false,
-          message: `Warga dengan NIK ${cleanNik} tidak ditemukan di database kelurahan. Harap daftarkan identitas warga terlebih dahulu.`
+          message: `Warga dengan NIK / No. KK ${cleanNik} tidak ditemukan di database kelurahan. Harap daftarkan identitas warga terlebih dahulu.`
         });
       }
 
       const targetWarga = wRows[0];
+      const resolvedNik = targetWarga.nik;
 
       // Verifikasi scoping wilayah: RT hanya boleh buat kupon untuk RT-nya, RW untuk RW-nya
       if (currentUser.role === 'ketua_rt') {
@@ -107,7 +174,7 @@ router.post(
       // Revoke token aktif lama jika ada
       await pool.execute(
         "UPDATE activation_tokens SET status = 'revoked' WHERE nik = ? AND status = 'active'",
-        [cleanNik]
+        [resolvedNik]
       );
 
       // Buat token unik
@@ -306,26 +373,17 @@ router.post('/claim-coupon', async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(new_password, salt);
 
-    // Cek apakah akun users sudah ada
-    const [uRows] = await pool.execute('SELECT id FROM users WHERE username = ? LIMIT 1', [cleanNik]);
-    let userId = null;
+    // Ambil kelurahan asli warga agar tenant multi-kelurahan & no_kk tersimpan akurat
+    let wargaMeta = { nama: tokenData.nama, rt: tokenData.rt, rw: tokenData.rw, no_kk: tokenData.no_kk, kelurahan: 'Kebonjati' };
+    try {
+      const [wMetaRows] = await pool.execute(
+        'SELECT nama, rt, rw, no_kk, kelurahan FROM warga WHERE nik = ? LIMIT 1',
+        [cleanNik]
+      );
+      if (wMetaRows.length > 0) wargaMeta = { ...wargaMeta, ...wMetaRows[0] };
+    } catch (_e) {}
 
-    if (uRows.length > 0) {
-      userId = uRows[0].id;
-      await pool.execute(
-        `UPDATE users 
-         SET password_hash = ?, status = 'active', must_change_password = 0, nama = ? 
-         WHERE id = ?`,
-        [passwordHash, tokenData.nama, userId]
-      );
-    } else {
-      const [ins] = await pool.execute(
-        `INSERT INTO users (username, password_hash, nama, role, rt, rw, status, must_change_password)
-         VALUES (?, ?, ?, 'warga', ?, ?, 'active', 0)`,
-        [cleanNik, passwordHash, tokenData.nama, tokenData.rt, tokenData.rw]
-      );
-      userId = ins.insertId;
-    }
+    const userId = await upsertCitizenUser({ cleanNik, passwordHash, targetWarga: wargaMeta });
 
     // Hubungkan warga ke user_id
     await pool.execute('UPDATE warga SET user_id = ? WHERE nik = ?', [userId, cleanNik]);
@@ -384,9 +442,9 @@ router.post('/self-register', async (req, res) => {
       });
     }
 
-    // Cari warga di basis data kependudukan
+    // Cari warga di basis data kependudukan (termasuk kelurahan untuk isolasi multi-tenant)
     const [wRows] = await pool.execute(
-      `SELECT id, nik, no_kk, nama, tanggal_lahir, rt, rw, user_id 
+      `SELECT id, nik, no_kk, nama, tanggal_lahir, rt, rw, kelurahan, user_id 
        FROM warga 
        WHERE nik = ? AND no_kk = ? LIMIT 1`,
       [cleanNik, cleanKK]
@@ -413,26 +471,7 @@ router.post('/self-register', async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(new_password, salt);
 
-    // Cek apakah akun users sudah ada
-    const [uRows] = await pool.execute('SELECT id FROM users WHERE username = ? LIMIT 1', [cleanNik]);
-    let userId = null;
-
-    if (uRows.length > 0) {
-      userId = uRows[0].id;
-      await pool.execute(
-        `UPDATE users 
-         SET password_hash = ?, status = 'active', must_change_password = 0, nama = ? 
-         WHERE id = ?`,
-        [passwordHash, targetWarga.nama, userId]
-      );
-    } else {
-      const [ins] = await pool.execute(
-        `INSERT INTO users (username, password_hash, nama, role, rt, rw, status, must_change_password)
-         VALUES (?, ?, ?, 'warga', ?, ?, 'active', 0)`,
-        [cleanNik, passwordHash, targetWarga.nama, targetWarga.rt, targetWarga.rw]
-      );
-      userId = ins.insertId;
-    }
+    const userId = await upsertCitizenUser({ cleanNik, passwordHash, targetWarga });
 
     // Hubungkan warga ke user_id dan simpan nomor telepon bila ada
     if (no_telepon && String(no_telepon).trim()) {

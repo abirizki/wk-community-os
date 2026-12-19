@@ -1,4 +1,5 @@
 ﻿import React, { useState } from 'react';
+import { Scanner } from '@yudiel/react-qr-scanner';
 import { 
   QrCode, 
   Search, 
@@ -23,6 +24,7 @@ import {
 export default function ScannerPage() {
   const [activeMode, setActiveMode] = useState('loket'); // 'loket' | 'bansos' | 'posyandu'
   const [manualInput, setManualInput] = useState('');
+  const [showCamera, setShowCamera] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [scanResult, setScanResult] = useState(null);
@@ -130,9 +132,48 @@ export default function ScannerPage() {
 
       {/* Scanner Input Panel */}
       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-        <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-          <Camera className="w-4 h-4 text-emerald-600" /> Masukkan Identitas / Pindai QR Code
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+            <Camera className="w-4 h-4 text-emerald-600" /> Masukkan Identitas / Pindai QR Code
+          </h2>
+          <button
+            type="button"
+            onClick={() => { setShowCamera(v => !v); setError(null); }}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              showCamera
+                ? 'bg-slate-800 text-white hover:bg-slate-900'
+                : 'bg-sky-600 text-white hover:bg-sky-700'
+            }`}
+          >
+            <Camera className="w-4 h-4" />
+            {showCamera ? 'Tutup Kamera QR' : 'Buka Kamera Pindai QR'}
+          </button>
+        </div>
+
+        {showCamera && (
+          <div className="rounded-2xl overflow-hidden border-2 border-sky-500/60 bg-slate-900 max-w-md mx-auto">
+            <div className="aspect-video max-h-64 relative">
+              <Scanner
+                onScan={(detected) => {
+                  const raw = Array.isArray(detected) ? (detected[0]?.rawValue || '') : (detected?.rawValue || String(detected || ''));
+                  if (raw) {
+                    setManualInput(raw);
+                    setShowCamera(false);
+                    handleLookup(raw);
+                  }
+                }}
+                onError={(err) => {
+                  console.warn('ScannerPage camera error:', err);
+                  setError('Kamera tidak dapat diakses. Pastikan izin kamera aktif pada browser HTTPS, atau masukkan NIK/No. KK secara manual.');
+                }}
+                styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
+              />
+            </div>
+            <div className="py-1.5 text-center text-[11px] text-sky-200 bg-slate-950">
+              Arahkan kamera ke QR Kartu Keluarga (KK), Surat TTE, atau Tiket Kupon Bansos
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
