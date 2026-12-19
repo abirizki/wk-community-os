@@ -34,6 +34,7 @@ import {
   TrendingUp,
   Eye,
   RotateCcw,
+  Network,
 } from 'lucide-react';
 import OfflineIndicator from '../components/OfflineIndicator';
 import PWAInstallPrompt from '../components/PWAInstallPrompt';
@@ -90,6 +91,7 @@ export default function DashboardLayout() {
           items: [
             { name: 'Platform IAM & Otoritas', path: '/dashboard/users', icon: <ShieldCheck size={19} /> },
             { name: 'Gerbang Pesan WhatsApp', path: '/dashboard/whatsapp', icon: <MessageSquare size={19} /> },
+            { name: 'Integrasi IKD · SADA · SIKS-NG', path: '/dashboard/integrasi', icon: <Network size={19} /> },
           ]
         }
       ];
@@ -108,7 +110,8 @@ export default function DashboardLayout() {
           category: 'Kesehatan & Pembangunan',
           items: [
             { name: 'Monitoring Zero Stunting', path: '/dashboard/posyandu', icon: <HeartPulse size={19} /> },
-            { name: 'Neraca PBB & Daya Dukung', path: '/dashboard/daya-dukung', icon: <Building2 size={19} /> }
+            { name: 'Neraca PBB & Daya Dukung', path: '/dashboard/daya-dukung', icon: <Building2 size={19} /> },
+            { name: 'Integrasi IKD · SADA · SIKS-NG', path: '/dashboard/integrasi', icon: <Network size={19} /> }
           ]
         },
         {
@@ -135,7 +138,8 @@ export default function DashboardLayout() {
           items: [
             { name: 'Rekapitulasi Bansos Wilayah', path: '/dashboard/bansos', icon: <Gift size={19} /> },
             { name: 'Peta Fasilitas & Daya Dukung', path: '/dashboard/daya-dukung', icon: <Building2 size={19} /> },
-            { name: 'Kematangan Data & SLA', path: '/dashboard/data-maturity', icon: <Award size={19} /> }
+            { name: 'Kematangan Data & SLA', path: '/dashboard/data-maturity', icon: <Award size={19} /> },
+            { name: 'Integrasi IKD · SADA · SIKS-NG', path: '/dashboard/integrasi', icon: <Network size={19} /> }
           ]
         },
         {
@@ -170,7 +174,8 @@ export default function DashboardLayout() {
             { name: 'Daya Dukung Pendidikan & Faskes', path: '/dashboard/daya-dukung', icon: <Building2 size={19} /> },
             { name: 'Monitoring Stunting Wilayah', path: '/dashboard/posyandu', icon: <HeartPulse size={19} /> },
             { name: 'Evaluasi Aduan Warga', path: '/dashboard/pengaduan', icon: <MessageSquareWarning size={19} /> },
-            { name: 'Audit Kematangan Data', path: '/dashboard/data-maturity', icon: <Award size={19} /> }
+            { name: 'Audit Kematangan Data', path: '/dashboard/data-maturity', icon: <Award size={19} /> },
+            { name: 'Integrasi IKD · SADA · SIKS-NG', path: '/dashboard/integrasi', icon: <Network size={19} /> }
           ]
         },
         {
@@ -211,7 +216,8 @@ export default function DashboardLayout() {
           items: [
             { name: 'Kelola Pengguna & Wilayah', path: '/dashboard/users', icon: <ShieldCheck size={19} /> },
             { name: 'Kematangan Data & Wilayah', path: '/dashboard/data-maturity', icon: <Award size={19} /> },
-            { name: 'Gerbang Pesan WhatsApp', path: '/dashboard/whatsapp', icon: <MessageSquare size={19} /> }
+            { name: 'Gerbang Pesan WhatsApp', path: '/dashboard/whatsapp', icon: <MessageSquare size={19} /> },
+            { name: 'Integrasi IKD · SADA · SIKS-NG', path: '/dashboard/integrasi', icon: <Network size={19} /> }
           ]
         },
         {
