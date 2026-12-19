@@ -23,7 +23,11 @@ import {
   Lock,
   FileCheck2,
   Share2,
-  Server
+  Server,
+  FlaskConical,
+  Trash2,
+  DatabaseZap,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -77,6 +81,69 @@ export default function IntegrasiPage() {
   const [updatingIkdNik, setUpdatingIkdNik] = useState('');
   const [siksSummary, setSiksSummary] = useState(null);
   const [showIkdTable, setShowIkdTable] = useState(false);
+
+  // Demo Sandbox Integrasi (Presentasi OPD)
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [demoStatus, setDemoStatus] = useState(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoBanner, setDemoBanner] = useState(null);
+
+  const openIntegrasiDemoModal = async (preserveBanner = false) => {
+    setDemoModalOpen(true);
+    if (!preserveBanner) setDemoBanner(null);
+    setDemoLoading(true);
+    try {
+      const res = await api.get('/integrasi/demo-sandbox/status');
+      setDemoStatus(res.data || res);
+    } catch (_e) {
+      // graceful fallback
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const handleInjectIntegrasiDemo = async () => {
+    setDemoLoading(true);
+    setDemoBanner(null);
+    try {
+      const res = await api.post('/integrasi/demo-sandbox/inject');
+      const payload = res.data || res;
+      setDemoStatus(payload);
+      setDemoBanner({
+        type: 'inject',
+        title: 'Percobaan Injeksi Demo Integrasi Selesai!',
+        detail: `Ditambahkan: ${payload?.inserted?.kk || 0} KK, ${payload?.inserted?.warga || 0} Warga IKD, ${payload?.inserted?.desil || 0} Desil 1–4, ${payload?.inserted?.bansos || 0} Bansos + Log Dukcapil & Webhook SADA Jabar (Total ${payload?.totalRecords || 0} record demo aktif).`
+      });
+      setSuccessMsg(res.message || 'Data Demo Integrasi berhasil diinjeksi.');
+      fetchFase1Ecosystem();
+      fetchDukcapilLogs();
+      fetchPartnerData();
+    } catch (err) {
+      setDemoBanner({ type: 'error', title: 'Injeksi Demo Gagal', detail: err.response?.data?.message || err.message });
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  const handlePurgeIntegrasiDemo = async () => {
+    setDemoLoading(true);
+    setDemoBanner(null);
+    try {
+      const res = await api.delete('/integrasi/demo-sandbox/purge');
+      const payload = res.data || res;
+      setDemoBanner({
+        type: 'purge',
+        title: 'Hapus Data Demo Integrasi Selesai!',
+        detail: `Berhasil menghapus ${payload?.totalDeleted ?? 0} record bertag [INTEGRASI_DEMO]. Seluruh data warga riil & demo kelurahan 100% aman.`
+      });
+      setSuccessMsg(res.message || 'Data Demo Integrasi berhasil dibersihkan.');
+      await openIntegrasiDemoModal(true);
+      fetchFase1Ecosystem();
+    } catch (err) {
+      setDemoBanner({ type: 'error', title: 'Pembersihan Demo Gagal', detail: err.response?.data?.message || err.message });
+      setDemoLoading(false);
+    }
+  };
 
   const fetchFase1Ecosystem = async () => {
     setLoadingIkd(true);
@@ -272,7 +339,17 @@ export default function IntegrasiPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            {['superadmin', 'admin_kelurahan', 'admin', 'lurah', 'camat', 'walikota'].includes(user?.role) && (
+              <button
+                type="button"
+                onClick={() => openIntegrasiDemoModal(false)}
+                className="px-3.5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+              >
+                <FlaskConical size={14} />
+                Demo Sandbox Integrasi
+              </button>
+            )}
             <button
               onClick={() => { fetchDukcapilLogs(); fetchPartnerData(); fetchFase1Ecosystem(); }}
               className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-xs cursor-pointer"
@@ -1186,6 +1263,98 @@ export default function IntegrasiPage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* Modal Demo Sandbox Integrasi (Presentasi OPD Disdukcapil / Dinsos / Diskominfo) */}
+      {demoModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+                  <FlaskConical size={16} />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Demo Sandbox Integrasi Sistem</h2>
+                  <p className="text-[11px] text-slate-500">IKD Dukcapil · SIKS-NG/DTSEN · SADA Jabar</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setDemoModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-violet-50 border border-violet-200 text-[11px] text-violet-900 leading-relaxed">
+              <strong>Aman untuk Presentasi OPD:</strong> Seluruh data demo integrasi diberi prefix khusus (<code className="font-mono">NIK/KK 980001...</code> &amp; tag <code className="font-mono">[INTEGRASI_DEMO]</code>). Saat dibersihkan, hanya data demo integrasi yang dihapus — data warga riil &amp; data kelurahan 100% aman.
+            </div>
+
+            {demoBanner && (
+              <div className={`p-3 rounded-xl border text-xs space-y-1 ${
+                demoBanner.type === 'inject'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                  : demoBanner.type === 'purge'
+                  ? 'bg-sky-50 border-sky-300 text-sky-900'
+                  : 'bg-rose-50 border-rose-300 text-rose-900'
+              }`}>
+                <div className="font-bold flex items-center gap-1.5">
+                  {demoBanner.type === 'error' ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
+                  <span>{demoBanner.title}</span>
+                </div>
+                <p className="text-[11px] leading-relaxed">{demoBanner.detail}</p>
+              </div>
+            )}
+
+            {demoLoading && !demoStatus ? (
+              <div className="py-5 text-center text-xs text-slate-500">Memeriksa status Demo Integrasi...</div>
+            ) : demoStatus ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">Status Demo Integrasi:</span>
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${demoStatus.hasDemoData ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-600'}`}>
+                    {demoStatus.hasDemoData ? `AKTIF (${demoStatus.totalRecords} record)` : 'BERSIH (0 record)'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-2 text-center">
+                  {[
+                    { label: 'KK', val: demoStatus.counts?.kk || 0 },
+                    { label: 'Warga', val: demoStatus.counts?.warga || 0 },
+                    { label: 'IKD Aktif', val: demoStatus.counts?.ikdAktif || 0 },
+                    { label: 'Desil 1–4', val: demoStatus.counts?.desil || 0 },
+                    { label: 'Bansos', val: demoStatus.counts?.bansos || 0 }
+                  ].map(item => (
+                    <div key={item.label} className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-[10px] text-slate-500">{item.label}</div>
+                      <div className="text-sm font-extrabold text-slate-900">{item.val}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={demoLoading || !demoStatus?.hasDemoData}
+                onClick={handlePurgeIntegrasiDemo}
+                className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <Trash2 size={14} /> Bersihkan Demo
+              </button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setDemoModalOpen(false)} className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer">
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  disabled={demoLoading}
+                  onClick={handleInjectIntegrasiDemo}
+                  className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <DatabaseZap size={14} /> {demoLoading ? 'Memproses...' : 'Injeksi Demo Integrasi'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

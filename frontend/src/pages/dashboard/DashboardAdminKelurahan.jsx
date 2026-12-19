@@ -1820,7 +1820,7 @@ export default function DashboardAdminKelurahan() {
               <button
                 type="button"
                 onClick={async () => {
-                  await downloadReport('/fasilitas/export/report?format=xlsx', 'Laporan_Daya_Dukung_Kebonjati.xls');
+                  await downloadReport('/fasilitas/export/report?format=xlsx', `Laporan_Daya_Dukung_${(user?.kelurahan || 'Kelurahan').replace(/\s+/g, '_')}.xls`);
                 }}
                 className="px-3.5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
               >
@@ -2781,7 +2781,7 @@ export default function DashboardAdminKelurahan() {
                     onChange={(e) => setSelectedRwPbb(e.target.value)}
                     className="w-full p-2.5 bg-surface-container-low border border-outline-variant rounded-xl font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
-                    <option value="">Seluruh RW (RW 001 s.d RW 006 Kelurahan Kebonjati)</option>
+                    <option value="">Seluruh RW (Kelurahan {user?.kelurahan || 'Aktif'})</option>
                     {['001', '002', '003', '004', '005', '006'].map(rw => (
                       <option key={rw} value={rw}>Hanya Rukun Warga (RW) {rw}</option>
                     ))}

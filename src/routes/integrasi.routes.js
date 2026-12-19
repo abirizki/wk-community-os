@@ -10,6 +10,7 @@ const pool = require('../db/pool');
 const dukcapilService = require('../services/dukcapil.service');
 const sapawargaService = require('../services/sapawarga.service');
 const auditTrailService = require('../services/audit_trail.service');
+const integrasiDemoService = require('../services/integrasi_demo.service');
 
 const router = express.Router();
 
@@ -478,7 +479,72 @@ router.get('/perlinsos/siks-ng-export', requireAuth, async (req, res) => {
 });
 
 // =======================================================================
-// 3. PARTNER GATEWAY (Protected by Bearer API Key & Scopes)
+// 2C. DEMO SANDBOX INTEGRASI SISTEM (IKD · SIKS-NG · SADA JABAR · DUKCAPIL)
+// =======================================================================
+
+router.get('/demo-sandbox/status', requireAuth, async (req, res) => {
+  try {
+    const status = await integrasiDemoService.getIntegrasiDemoStatus();
+    return res.json({ success: true, data: status });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Gagal memeriksa status Demo Integrasi.' });
+  }
+});
+
+router.post(
+  '/demo-sandbox/inject',
+  requireAuth,
+  requireRole('superadmin', 'admin_kelurahan', 'admin', 'lurah', 'camat', 'walikota'),
+  async (req, res) => {
+    try {
+      const result = await integrasiDemoService.injectIntegrasiDemo(req.session.user);
+      auditTrailService.record({
+        actor: req.session.user,
+        action: 'INTEGRASI_DEMO_INJECTED',
+        module: 'integrasi_demo',
+        targetId: req.session.user?.kode_kelurahan || 'platform',
+        kodeKelurahan: req.session.user?.kode_kelurahan || null,
+        summary: `Injeksi Demo Integrasi (${result.totalRecords} record aktif: IKD, SIKS-NG, SADA Jabar)`,
+        ipAddress: req.ip
+      }).catch(() => {});
+      return res.json({
+        success: true,
+        message: `Percobaan Injeksi Demo Integrasi Selesai! (${result.totalRecords} record demo aktif)`,
+        data: result
+      });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message || 'Gagal menginjeksi Demo Integrasi.' });
+    }
+  }
+);
+
+router.delete(
+  '/demo-sandbox/purge',
+  requireAuth,
+  requireRole('superadmin', 'admin_kelurahan', 'admin', 'lurah', 'camat', 'walikota'),
+  async (req, res) => {
+    try {
+      const result = await integrasiDemoService.purgeIntegrasiDemo();
+      auditTrailService.record({
+        actor: req.session.user,
+        action: 'INTEGRASI_DEMO_PURGED',
+        module: 'integrasi_demo',
+        targetId: req.session.user?.kode_kelurahan || 'platform',
+        kodeKelurahan: req.session.user?.kode_kelurahan || null,
+        summary: `Pembersihan Demo Integrasi (${result.totalDeleted} record bertag [INTEGRASI_DEMO] dihapus)`,
+        ipAddress: req.ip
+      }).catch(() => {});
+      return res.json({
+        success: true,
+        message: `Hapus Data Demo Integrasi Selesai! ${result.totalDeleted} record demo dibersihkan, data warga riil 100% aman.`,
+        data: result
+      });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message || 'Gagal membersihkan Demo Integrasi.' });
+    }
+  }
+);
+
 // =======================================================================
 // 3. PARTNER GATEWAY (Protected by Bearer API Key & Scopes)
 // =======================================================================

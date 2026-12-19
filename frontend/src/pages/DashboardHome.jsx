@@ -188,8 +188,8 @@ export default function DashboardHome() {
     const scopeLabel = isRT
       ? `Wilayah Binaan RT ${user?.rt || '001'} / RW ${user?.rw || '001'}`
       : isRW
-      ? `Wilayah Binaan RW ${user?.rw || '001'} (Kelurahan Kebonjati)`
-      : `Seluruh Wilayah Kelurahan Kebonjati (Kecamatan Cikole, Kota Sukabumi)`;
+      ? `Wilayah Binaan RW ${user?.rw || '001'} (Kelurahan ${user?.kelurahan || 'Kota Sukabumi'})`
+      : `Seluruh Wilayah Kelurahan ${user?.kelurahan || 'Kota Sukabumi'} (Kecamatan ${user?.kecamatan || 'Cikole'}, Kota Sukabumi)`;
 
     return (
       <div className="max-w-max-width mx-auto space-y-8 pb-16">
@@ -202,7 +202,7 @@ export default function DashboardHome() {
               <span>Pusat Komando & Keputusan Berbasis Evidens</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Dashboard Pimpinan Kebonjati
+              Dashboard Pimpinan {user?.kelurahan || 'Kelurahan'}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
               Analitik presisi, deteksi dini risiko kesehatan siklus hidup, dan penyeimbangan jaring pengaman sosial berbasis bukti nyata.
@@ -452,7 +452,7 @@ export default function DashboardHome() {
                   </div>
                 </div>
                 <span className="text-xs font-semibold px-3 py-1 bg-surface-container-high rounded-lg text-on-surface-variant">
-                  RW 001 · Kelurahan Kebonjati
+                  RW {user?.rw || '001'} · Kelurahan {user?.kelurahan || 'Kota Sukabumi'}
                 </span>
               </div>
 
@@ -481,7 +481,7 @@ export default function DashboardHome() {
                         <tr key={item.rt} className="hover:bg-surface-container-low/50 transition-colors">
                           <td className="p-4">
                             <div className="font-extrabold text-on-surface text-base">RT {item.rt}</div>
-                            <div className="text-xs text-on-surface-variant">RW {item.rw} Kebonjati</div>
+                            <div className="text-xs text-on-surface-variant">RW {item.rw} {user?.kelurahan || ''}</div>
                           </td>
 
                           {/* Balita */}
@@ -677,7 +677,7 @@ export default function DashboardHome() {
         <div className="relative z-10 space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-semibold backdrop-blur-md">
             <Landmark size={14} />
-            <span>Kelurahan Kebonjati &bull; Kecamatan Cikole, Kota Sukabumi</span>
+            <span>Kelurahan {user?.kelurahan || 'Kota Sukabumi'} &bull; Kecamatan {user?.kecamatan || 'Cikole'}, Kota Sukabumi</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Selamat Datang, {user?.nama || 'Warga'}!

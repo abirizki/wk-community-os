@@ -121,7 +121,7 @@ export default function DataMaturityPage() {
               Indeks Kematangan Data Profil Warga
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Pemantauan kualitas data kependudukan berjenjang (0 - 100%) Kelurahan Kebonjati. Menghadirkan Auto-Fill Surat bagi warga dan Pengingat Sambang Warga bagi Ketua RT.
+              Pemantauan kualitas data kependudukan berjenjang (0 - 100%) Kelurahan {user?.kelurahan || 'Kota Sukabumi'}. Menghadirkan Auto-Fill Surat bagi warga dan Pengingat Sambang Warga bagi Ketua RT.
             </p>
           </div>
 
@@ -306,7 +306,7 @@ export default function DataMaturityPage() {
                       Grade {myScore?.tier || ((myScore?.total_score ?? 85) >= 75 ? 'GOLD' : 'SILVER')}
                     </span>
                     <span className="text-xs text-on-surface-variant font-medium">
-                      RT {user?.rt || '001'} / RW {user?.rw || '001'} &middot; Kelurahan Kebonjati
+                      RT {user?.rt || '001'} / RW {user?.rw || '001'} &middot; Kelurahan {user?.kelurahan || 'Kota Sukabumi'}
                     </span>
                   </div>
                   <h2 className="text-xl font-bold text-on-surface">
@@ -416,7 +416,7 @@ export default function DataMaturityPage() {
               <TrendingUp size={16} className="text-emerald-600" /> Posisi Skor Anda Terhadap Rata-Rata Wilayah Berjenjang
             </h3>
             <p className="text-xs text-on-surface-variant mb-5">
-              Komparasi data profil Anda dibandingkan rata-rata kesiapan data di lingkungan RT, RW, dan Kelurahan Kebonjati.
+              Komparasi data profil Anda dibandingkan rata-rata kesiapan data di lingkungan RT, RW, dan Kelurahan {user?.kelurahan || 'Kota Sukabumi'}.
             </p>
 
             <div className="space-y-4">
@@ -463,7 +463,7 @@ export default function DataMaturityPage() {
               <div>
                 <div className="flex justify-between text-xs font-semibold mb-1">
                   <span className="flex items-center gap-1.5 text-slate-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-slate-600"></span> Indeks Rata-Rata Kelurahan Kebonjati
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-600"></span> Indeks Rata-Rata Kelurahan {user?.kelurahan || 'Kota Sukabumi'}
                   </span>
                   <span className="font-mono">{kelurahanData?.overall_maturity_score ?? 87}%</span>
                 </div>

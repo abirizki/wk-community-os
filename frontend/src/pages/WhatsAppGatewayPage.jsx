@@ -26,6 +26,9 @@ const BUILD_KELURAHAN_TEMPLATE = (type, kelName) => {
   if (type === 'posyandu') {
     return `🩺 *PENGINGAT JADWAL POSYANDU — KEL. ${kel.toUpperCase()}*\n\nYth. Bpk/Ibu Warga,\n\nJangan lewatkan jadwal penimbangan balita, vitamin A, dan pemeriksaan kesehatan lansia di Posyandu RW setempat pekan ini.\n\n_Kader Posyandu & Kelurahan ${kel}_`;
   }
+  if (type === 'ikd') {
+    return `📱 *JEMPUT BOLA AKTIVASI IKD (KTP DIGITAL) — KEL. ${kel.toUpperCase()}*\n\nYth. Bpk/Ibu Warga Wajib KTP,\n\nMari aktifkan Identitas Kependudukan Digital (IKD) untuk kemudahan layanan surat & bansos tanpa fotokopi KTP.\nSiapkan HP Android/iOS, KTP-el asli, dan email aktif saat jadwal layanan keliling RT/RW bersama Disdukcapil Kota Sukabumi.\n\n_Pemerintah Kelurahan ${kel} — BumiWarga_`;
+  }
   return `📢 *PENGUMUMAN RESMI KELURAHAN ${kel.toUpperCase()}*\n\nYth. Pengurus RT/RW & Warga Kelurahan ${kel},\n\n[Tuliskan pengumuman atau himbauan wilayah Anda di sini]\n\n_Pemerintah Kelurahan ${kel} — BumiWarga_`;
 };
 
@@ -259,7 +262,8 @@ function RoleWhatsAppGatewayPage() {
                 { id: 'pengumuman', label: 'Pengumuman', icon: <Megaphone size={11} /> },
                 { id: 'surat', label: 'Surat', icon: <FileCheck2 size={11} /> },
                 { id: 'bansos', label: 'Bansos', icon: <Gift size={11} /> },
-                { id: 'posyandu', label: 'Posyandu', icon: <HeartPulse size={11} /> }
+                { id: 'posyandu', label: 'Posyandu', icon: <HeartPulse size={11} /> },
+                { id: 'ikd', label: 'Jemput Bola IKD', icon: <CheckCircle2 size={11} /> }
               ].map(t => (
                 <button
                   type="button"
